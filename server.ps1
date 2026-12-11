@@ -114,8 +114,17 @@ function Get-LicenseStatus {
 }
 
 function Find-ClashVergeExe {
+  # 优先从 Windows 注册表 clash:// 协议精准定位真实安装路径（支持任意盘符）
+  foreach ($protoReg in @('HKCU:\Software\Classes\clash\shell\open\command', 'HKLM:\Software\Classes\clash\shell\open\command')) {
+    try {
+      $cmd = (Get-ItemProperty -Path $protoReg -ErrorAction Stop).'(default)'
+      if ($cmd -match '"?([A-Za-z]:\\[^"]+?clash-verge\.exe)"?') {
+        $found = $Matches[1]
+        if (Test-Path $found) { return $found }
+      }
+    } catch {}
+  }
   $candidates = @(
-    'E:\A-Clash-Verge-Rev\clash-verge.exe',
     'C:\Program Files\Clash Verge\clash-verge.exe',
     'C:\Program Files (x86)\Clash Verge\clash-verge.exe',
     (Join-Path $env:LOCALAPPDATA 'Clash Verge\clash-verge.exe'),
@@ -698,7 +707,7 @@ try {
       elseif ($path -eq '/api/health') {
         $culture = (Get-UICulture).Name
         $tzObj = Get-TimeZone
-        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.0'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
+        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.1'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/shutdown' -and $req.HttpMethod -eq 'POST') {

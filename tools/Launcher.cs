@@ -11,8 +11,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Plainwork Lab")]
 [assembly: AssemblyProduct("AI-Env-Shield")]
 [assembly: AssemblyCopyright("Copyright © 2026 Plainwork Lab · https://github.com/hx2233dog-crypto/ai-env-shield")]
-[assembly: AssemblyVersion("3.8.0.0")]
-[assembly: AssemblyFileVersion("3.8.0.0")]
+[assembly: AssemblyVersion("3.8.1.0")]
+[assembly: AssemblyFileVersion("3.8.1.0")]
 
 namespace AIEnvShield
 {

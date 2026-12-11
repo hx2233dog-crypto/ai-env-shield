@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI-Env-Shield v3.8.0 · AI 防封傻瓜工具</title>
+  <title>AI-Env-Shield v3.8.1 · AI 防封傻瓜工具</title>
   <style>
     :root {
       --bg: #0a0d14;
@@ -241,7 +241,7 @@
     <div class="brand">
       <div class="logo">S</div>
       <div>
-        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.0</span></h1>
+        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.1</span></h1>
         <p data-i18n="subtitle">防封零泄漏桌面守护舱</p>
       </div>
     </div>
@@ -1135,6 +1135,8 @@
         tzEl.innerHTML = `<b>💡 时区防漏提醒：</b>你的电脑当前是 <code>${tzLabel}</code>。如果静态 IP 在美/日/韩，电脑时区不对齐容易被风控标成「代理异常」。点下方蓝色按钮可<b>免费帮你自动改一次电脑时区</b>（注意：免费版<b>不会锁定</b> Windows 自动时区，重启或换网后可能跳回；升级 <b>Pro</b> 可永久锁死防跳回）。`;
       } else if (isTw) {
         tzEl.innerHTML = `<b>💡 時區防漏提醒：</b>你的電腦目前是 <code>${tzLabel}</code>。若靜態 IP 在美/日/英，電腦時區未對齊容易被風控標記異常。點下方按鈕可<b>免費自動幫你改一次時區</b>（注意：免費版<b>不會鎖定</b>自動時區，重開機可能跳回；升級 <b>Pro</b> 可永久鎖死防跳回）。`;
+      } else if (isRu) {
+        tzEl.innerHTML = `<b>💡 Защита часового пояса:</b> на ПК сейчас стоит <code>${tzLabel}</code>. Если ваш статический IP в США/Японии, несовпадение пояса может вызвать проверку антифрода. Нажмите синюю кнопку ниже, чтобы <b>бесплатно выровнять пояс один раз</b> (без блокировки автопояса Windows; в <b>Pro</b> пояс блокируется навсегда).`;
       } else {
         tzEl.innerHTML = `<b>💡 Timezone Protection Tip:</b> Your PC is currently on <code>${tzLabel}</code>. If your Static IP is in another country, a timezone mismatch may trigger anti-fraud checks. Click the blue button below to <b>auto-match your PC timezone for free</b> (note: free mode <b>does NOT lock</b> Windows Auto-Timezone and may revert on reboot; <b>Pro</b> locks it permanently).`;
       }

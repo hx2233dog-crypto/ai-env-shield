@@ -18,3 +18,6 @@ dist/
 ai-env-shield/
 **/license.json
 **/profiles.json
+
+tools/afdian_*keys.txt
+tools/mbd_*keys.txt
