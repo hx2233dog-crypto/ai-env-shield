@@ -1,6 +1,7 @@
 # AI-Env-Shield v3.8.0 · Zero-Leak AI Desktop Guard
 
-> **By Plainwork Lab** · [Official GitHub](https://github.com/hx2233dog-crypto/ai-env-shield) · Pure Local Windows Desktop Utility (Zero Telemetry, 100% Auditable MIT Open-Source)
+> **By Plainwork Lab** · [Official GitHub](https://github.com/hx2233dog-crypto/ai-env-shield) · [爱发电主页 (Afdian)](https://afdian.com/a/plainwork) · [Gumroad (Global Pro)](https://8666945880035.gumroad.com/l/pro)  
+> Pure Local Windows Desktop Utility (Zero Telemetry, 100% Auditable MIT Open-Source)
 
 AI-Env-Shield 是一款专为 **Claude Desktop / Code、Google Antigravity、Gemini、ChatGPT、Cursor** 打造的 Windows 零泄漏本地守护工具。通过「链式独享静态家宽 + 物理网卡级硬断网锁 (Kill Switch) + 浏览器 DoH/WebRTC 官方策略锁 + 零碍事四层无感分流」，把本机网络泄漏压到最低，同时绝不拖慢 Steam、微信、B 站或日常上网。
 
