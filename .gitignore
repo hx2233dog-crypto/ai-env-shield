@@ -1,0 +1,20 @@
+# Private RSA signing key & generated license batches (NEVER commit!)
+tools/private_key.xml
+tools/sample_*.txt
+
+# Local machine runtime state & private notes
+config/license.json
+config/profiles.json
+明日待办与发布清单.md
+
+# Build artifacts
+dist/
+*.bak
+
+返佣后台账本.md
+
+发帖引流文案包.md
+
+ai-env-shield/
+**/license.json
+**/profiles.json

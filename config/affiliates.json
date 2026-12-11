@@ -1,0 +1,103 @@
+{
+  "disclosure": "部分推荐入口包含官方推广链接（Affiliate），价格与官网完全一致，通过链接注册可支持本开源项目持续维护。",
+  "airports": [
+    {
+      "id": "jms",
+      "name": "Just My Socks（搬瓦工官方）",
+      "badge": "第一步先买 · 支付宝",
+      "desc": "加拿大老牌大厂自营 8 年零跑路，LA 500 每月 500GB 流量不限速、被墙自动换 IP，结账填码 JMS9272283 享循环折扣。",
+      "cta": "① 前往购买机场 ↗",
+      "url": "https://justmysocks6.net/members/aff.php?aff=40555",
+      "mirrors": [
+        { "label": "备用5", "en": "Mirror 5", "url": "https://justmysocks5.net/members/aff.php?aff=40555" },
+        { "label": "备用3", "en": "Mirror 3", "url": "https://justmysocks3.net/members/aff.php?aff=40555" },
+        { "label": "备用2", "en": "Mirror 2", "url": "https://justmysocks2.net/members/aff.php?aff=40555" },
+        { "label": "备用1", "en": "Mirror 1", "url": "https://justmysocks1.net/members/aff.php?aff=40555" },
+        { "label": "国际主站", "en": "Global", "url": "https://justmysocks.net/members/aff.php?aff=40555" }
+      ]
+    }
+  ],
+  "clashDownload": {
+    "name": "Clash Verge Rev（小猫咪官方开源版）",
+    "badge": "本机一键直装 · 零跳转",
+    "desc": "无需打开 GitHub 或任何第三方下载站，点下方按钮直接通过 Windows 官方通道安装或一键启动。",
+    "cta": "⚡ 本机一键安装小猫咪"
+  },
+  "providers": [
+    {
+      "id": "iproyal",
+      "name": "IPRoyal · 独享静态住宅 ISP",
+      "badge": "支付宝 / Google Pay · 首选",
+      "desc": "先开好机场再点此注册。选「互联网服务提供商 (ISP) -> 专属代理 -> 标准版 -> 1 个/30 天」，无限流量。",
+      "cta": "③ 前往注册 IPRoyal ↗",
+      "url": "https://iproyal.cn/?r=1889459"
+    },
+    {
+      "id": "novproxy",
+      "name": "Novproxy · 原生静态住宅 ISP",
+      "badge": "支付宝 / 微信扫码 · 备选",
+      "desc": "全中文友好界面，支持支付宝与微信直接扫码，选「长效静态 ISP -> 韩国/美国 -> 1 个/月」，不限流量。",
+      "cta": "③ 前往注册 Novproxy ↗",
+      "url": "https://m.novproxy.com/add/invite/xnhjxv2ad"
+    }
+  ],
+  "regionalPartners": {
+    "cnSub": {
+      "name": "银河录像局 · 正版 AI 代充 / 合租（支付宝）",
+      "url": "https://yhlxj.com/E48Aa",
+      "desc": "懒得折腾美区 Apple ID 和海外卡？直接支付宝/微信买 ChatGPT Plus、Claude Pro 独享代充或合租车位（建议按月付）。"
+    },
+    "globalGift": {
+      "name": "G2A · Global Apple / Google Play Gift Cards",
+      "url": "https://www.g2a.com/n/reflink-bdecae32b7",
+      "desc": "Buy official US Apple & Google Play Gift Cards with local payment methods (Pix, SEPA, SEA wallets) for iOS/Android AI in-app subscriptions."
+    }
+  },
+  "aiLinks": [
+    { "name": "Claude 网页版", "url": "https://claude.ai" },
+    { "name": "Claude 桌面端下载", "url": "https://claude.ai/download" },
+    { "name": "Antigravity 官网", "url": "https://antigravity.google" },
+    { "name": "Gemini 官网", "url": "https://gemini.google.com" },
+    { "name": "ChatGPT 官网", "url": "https://chatgpt.com" },
+    { "name": "DeepSeek 官网", "url": "https://chat.deepseek.com" },
+    { "name": "Meta AI / Muse", "url": "https://www.meta.ai" },
+    { "name": "Z.ai (智谱国际版)", "url": "https://chat.z.ai" },
+    { "name": "Grok (xAI)", "url": "https://grok.com" },
+    { "name": "Perplexity AI 搜索", "url": "https://www.perplexity.ai" },
+    { "name": "Kimi 官网", "url": "https://kimi.moonshot.cn" },
+    { "name": "通义千问 Qwen", "url": "https://chat.qwen.ai" },
+    { "name": "Poe 多模型聚合", "url": "https://poe.com" },
+    { "name": "🎬 懒人正版 AI 代充/合租 (支付宝)", "url": "https://yhlxj.com/E48Aa" },
+    { "name": "防漏实测 (BrowserLeaks)", "url": "https://browserleaks.com/ip" }
+  ],
+  "apiLinks": [
+    { "name": "Anthropic (Claude) API", "url": "https://console.anthropic.com" },
+    { "name": "OpenAI API 控制台", "url": "https://platform.openai.com" },
+    { "name": "Google AI Studio (Gemini API)", "url": "https://aistudio.google.com" },
+    { "name": "DeepSeek API 开放平台", "url": "https://platform.deepseek.com" },
+    { "name": "OpenRouter 聚合 API", "url": "https://openrouter.ai" },
+    { "name": "Meta AI 开发者 (dev.meta.ai)", "url": "https://dev.meta.ai" },
+    { "name": "Z.ai / 智谱开放平台", "url": "https://z.ai" },
+    { "name": "xAI (Grok) API", "url": "https://console.x.ai" },
+    { "name": "Moonshot (Kimi) API", "url": "https://platform.moonshot.cn" },
+    { "name": "阿里云百炼 (Qwen API)", "url": "https://bailian.console.aliyun.com" },
+    { "name": "智谱国内开放平台 (GLM)", "url": "https://open.bigmodel.cn" }
+  ],
+  "freeAiLinks": [
+    { "name": "Google AI Studio（每模型每天约 500 次）", "url": "https://aistudio.google.com" },
+    { "name": "魔搭 ModelScope（每天 250 魔粒 · 含 DeepSeek/GLM）", "url": "https://modelscope.cn" },
+    { "name": "OpenRouter 免费专区（50次/天 · 充$10升1000次）", "url": "https://openrouter.ai/models?max_price=0" },
+    { "name": "Groq（极速推理 · 按模型独立限额）", "url": "https://console.groq.com" },
+    { "name": "Cloudflare Workers AI（每天 1 万 Neurons）", "url": "https://dash.cloudflare.com" },
+    { "name": "NVIDIA NIM（模型极全 · 约 40 次/分钟试用）", "url": "https://build.nvidia.com" },
+    { "name": "硅基流动 SiliconFlow（免费小模型 API · 邀请送额）", "url": "https://cloud.siliconflow.cn/i/7lkQaoub" }
+  ],
+  "pro": {
+    "name": "支持作者 / 获取终身 Pro 激活码",
+    "desc": "一次买断永久使用，全自动秒发唯一激活码（海外 Gumroad / 国内面包多）。",
+    "cta": "获取终身 Pro 激活码 ↗",
+    "url": "https://8666945880035.gumroad.com/l/pro",
+    "globalUrl": "https://8666945880035.gumroad.com/l/pro",
+    "cnUrl": "https://mbd.pub/o/YOUR_MBD_ID"
+  }
+}

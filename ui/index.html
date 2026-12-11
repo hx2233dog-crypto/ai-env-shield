@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Env-Shield v3.8.0 · AI 防封傻瓜工具</title>
+  <style>
+    :root {
+      --bg: #0a0d14;
+      --sidebar: #0f1420;
+      --panel: #131a27;
+      --panel-2: #192233;
+      --border: #253149;
+      --text: #eaf0f9;
+      --muted: #8b9bb7;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text);
+      display: flex;
+    }
+
+    /* 左侧边栏：左上角大绿圈 + 垂直标签页 */
+    .sidebar {
+      width: 248px; flex-shrink: 0; background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 16px 14px; overflow-y: auto;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 15px; }
+    .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+    .gauge-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 10px; display: flex; flex-direction: column; align-items: center; margin-bottom: 14px;
+    }
+    .gauge-wrap { position: relative; width: 126px; height: 126px; }
+    .gauge-wrap svg { transform: rotate(-90deg); width: 126px; height: 126px; }
+    .gauge-bg { fill: none; stroke: #1e273a; stroke-width: 10; }
+    .gauge-fg {
+      fill: none; stroke: var(--green); stroke-width: 10; stroke-linecap: round;
+      stroke-dasharray: 345; stroke-dashoffset: 345;
+      transition: stroke-dashoffset 0.6s ease, stroke 0.35s ease;
+    }
+    .gauge-text {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+    }
+    .score-num { font-size: 32px; font-weight: 800; line-height: 1; }
+    .score-grade { font-size: 10px; font-weight: 700; letter-spacing: 1.4px; margin-top: 4px; color: var(--muted); }
+    .side-ip { font-size: 11px; color: #cbd5e1; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; text-align: center; word-break: break-all; }
+    .side-admin { margin-top: 6px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+    .side-admin.ok { color: var(--green); border-color: rgba(16,185,129,0.4); }
+    .side-admin.warn { color: var(--yellow); border-color: rgba(245,158,11,0.4); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .nav-item {
+      text-align: left; background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 10px 12px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-item:hover { background: var(--panel); color: var(--text); }
+    .nav-item.active { background: rgba(59,130,246,0.16); border-color: rgba(59,130,246,0.45); color: #fff; }
+    .nav-badge { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--panel-2); color: var(--muted); }
+    .nav-badge.pro { background: rgba(16,185,129,0.2); color: var(--green); }
+    .side-footer { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .side-footer select {
+      width: 100%; padding: 9px 11px; font-size: 13px; font-weight: 700;
+      border-radius: 10px; background: var(--panel-2); border: 1px solid rgba(59,130,246,0.45);
+      color: #fff; cursor: pointer;
+    }
+    .side-footer select:hover { border-color: var(--accent); }
+    .preflight-list { display: grid; gap: 7px; margin: 10px 0 12px; }
+    .pf-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 12px;
+    }
+    .pf-row.ok { border-left: 3px solid var(--green); }
+    .pf-row.warn { border-left: 3px solid var(--yellow); }
+    .pf-row.err { border-left: 3px solid var(--red); }
+    .beg-bar {
+      margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12px; line-height: 1.5;
+      background: rgba(244,114,182,0.08); border: 1px dashed rgba(244,114,182,0.35); color: #fbcfe8;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .beg-bar a { color: #f9a8d4; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+    /* 右侧主区：顶部操作栏 + 滚动内容 */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+    .topbar {
+      background: var(--sidebar); border-bottom: 1px solid var(--border);
+      padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; flex-shrink: 0;
+    }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .float-switch {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(59,130,246,0.12); border: 1px solid rgba(59,130,246,0.45);
+      padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; color: #bfdbfe; cursor: pointer;
+    }
+    .float-switch input { width: 15px; height: 15px; accent-color: var(--green); cursor: pointer; margin: 0; }
+
+    .content { flex: 1; overflow-y: auto; padding: 16px 20px 50px; }
+
+    button, a.btn-link {
+      cursor: pointer; border: none; border-radius: 9px; padding: 8px 14px;
+      font-size: 12px; font-weight: 600; transition: all 0.15s ease;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-red { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+    .btn-red:hover { background: rgba(239,68,68,0.26); }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: #3d4f73; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .privacy-bar {
+      background: rgba(16,185,129,0.09); border: 1px solid rgba(16,185,129,0.3);
+      color: #a7f3d0; border-radius: 10px; padding: 9px 12px; font-size: 12px;
+      margin-bottom: 12px; line-height: 1.5; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .warn-bar {
+      background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.35);
+      color: #fde68a; border-radius: 10px; padding: 9px 12px; font-size: 12px; margin-bottom: 12px; line-height: 1.5;
+    }
+    .warn-bar.danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.5); color: #fecaca; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    .step-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 21px; height: 21px; border-radius: 50%; background: var(--accent);
+      color: #fff; font-size: 11px; font-weight: 700; margin-right: 8px; flex-shrink: 0;
+    }
+    .step-row { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .step-row:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .step-title { display: flex; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+
+    .provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .provider-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px;
+      padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 9px;
+    }
+    .provider-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .provider-name { font-size: 13px; font-weight: 700; }
+    .provider-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .tag.blue { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .tag.locked { background: rgba(16,185,129,0.16); color: var(--green); }
+    .tag.open { background: rgba(245,158,11,0.16); color: var(--yellow); }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="password"], select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text); font-size: 12px;
+    }
+    .checks-inline { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 12px; font-size: 12px; }
+    .checks-inline label { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--text); cursor: pointer; }
+
+    .check-list { display: grid; gap: 9px; }
+    .check-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 11px 13px; border-left: 4px solid var(--muted);
+    }
+    .check-item.pass { border-left-color: var(--green); }
+    .check-item.warn { border-left-color: var(--yellow); }
+    .check-item.fail { border-left-color: var(--red); }
+    .check-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .check-title { font-weight: 700; font-size: 13px; }
+    .check-pts { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+    .check-sum { font-size: 12px; color: #cbd5e1; margin-bottom: 3px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+    .check-adv { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+    .path-cell { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #9fb0cc; word-break: break-all; }
+
+    pre {
+      background: #080b10; border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; overflow-x: auto; font-size: 12px; line-height: 1.5;
+      color: #c9d8f0; max-height: 260px; margin: 10px 0 0;
+    }
+    .toast {
+      margin-top: 8px; padding: 9px 12px; border-radius: 9px; font-size: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); display: none; line-height: 1.5;
+    }
+    .toast.show { display: block; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    .modal-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 999;
+    }
+    .modal-mask.show { display: flex; }
+    .modal-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      max-width: 480px; width: 100%; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+    }
+    .modal-kv {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+      line-height: 1.7; margin: 10px 0 14px; color: #dbeafe;
+    }
+
+    @media (max-width: 720px) {
+      body { flex-direction: column; height: auto; overflow: auto; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .main { height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 左侧栏：左上角大绿圈 + 垂直标签页 + 最底语言切换 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.0</span></h1>
+        <p data-i18n="subtitle">防封零泄漏桌面守护舱</p>
+      </div>
+    </div>
+
+    <div class="gauge-card">
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 130 130">
+          <circle class="gauge-bg" cx="65" cy="65" r="55"></circle>
+          <circle class="gauge-fg" id="gauge-fg" cx="65" cy="65" r="55"></circle>
+        </svg>
+        <div class="gauge-text">
+          <div class="score-num" id="score-num">--</div>
+          <div class="score-grade" id="score-grade">CHECKING</div>
+        </div>
+      </div>
+      <div class="side-ip" id="stat-ip">出口检测中...</div>
+      <span class="side-admin" id="badge-admin">权限检测中</span>
+    </div>
+
+    <nav class="nav-list">
+      <button class="nav-item active" data-pane="pane-wizard" onclick="showPane('pane-wizard')" data-i18n="nav_wizard">🚀 4 步极速上车</button>
+      <button class="nav-item" data-pane="pane-pro" onclick="showPane('pane-pro')"><span data-i18n="nav_pro">🛡️ Pro 懒人工具箱</span> <span class="nav-badge pro" id="side-pro-tag">PRO</span></button>
+      <button class="nav-item" data-pane="pane-links" onclick="showPane('pane-links')" data-i18n="nav_links">🌐 AI 官网与免费羊毛</button>
+      <button class="nav-item" data-pane="pane-audit" onclick="showPane('pane-audit')" data-i18n="nav_audit">🔍 体检扣分与极客明细</button>
+      <button class="nav-item" data-pane="pane-guide" onclick="showPane('pane-guide')" data-i18n="nav_guide">📖 图文避坑教程（内页）</button>
+      <button class="nav-item" data-pane="pane-safety" onclick="showPane('pane-safety')" data-i18n="nav_safety">📌 能不能保证不封号？</button>
+    </nav>
+
+    <div class="side-footer">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600;" data-i18n="lang_label">🌐 语言 / Language</div>
+      <select id="lang-select" onchange="setLanguage(this.value, true)">
+        <option value="zh">🇨🇳 简体中文 (自动)</option>
+        <option value="zh-TW">🇭🇰🇹🇼 繁體中文 (港澳台)</option>
+        <option value="en">🇺🇸 English</option>
+        <option value="ru">🇷🇺 Русский (俄语)</option>
+        <option value="de">🇩🇪 Deutsch (德语)</option>
+        <option value="ja">🇯🇵 日本語 (日语)</option>
+        <option value="ko">🇰🇷 한국어 (韩语)</option>
+        <option value="es">🇪🇸 Español (西语)</option>
+        <option value="fr">🇫🇷 Français (法语)</option>
+        <option value="pt">🇧🇷 Português (葡语)</option>
+        <option value="vi">🇻🇳 Tiếng Việt (越语)</option>
+      </select>
+      <button class="btn-ghost" id="btn-quit-app" onclick="quitAppCleanly()" style="width:100%;margin-top:8px;font-size:11px;color:#94a3b8;padding:6px 8px;">⏻ 退出程序（释放后台）</button>
+      <div style="margin-top:8px;text-align:center;font-size:10px;color:#64748b;line-height:1.4;">
+        © Plainwork Lab · <a href="https://github.com/hx2233dog-crypto/ai-env-shield" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:none;">Official GitHub ↗</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 右侧主工作区 -->
+  <div class="main">
+    <!-- 顶部固定高频操作栏 -->
+    <div class="topbar">
+      <div class="top-actions">
+        <button class="btn-green" onclick="oneClickProtect()" data-i18n="btn_protect">⚡ 一键开启防封保护</button>
+        <button class="btn-red" onclick="oneClickRestore()" data-i18n="btn_restore">一键恢复普通上网</button>
+        <button class="btn-primary" id="btn-audit" onclick="runAudit()" data-i18n="btn_reaudit">重新体检</button>
+        <button class="btn-ghost" onclick="showPane('pane-audit')" data-i18n="btn_deduct">查看扣分项</button>
+        <button class="btn-ghost" onclick="openGuideSmart()" data-i18n="btn_guide">📖 详细避坑教程</button>
+      </div>
+      <label class="float-switch" title="开启后在屏幕右侧弹出置顶悬浮教程窗口，方便对照网页操作；关闭则合并回主界面">
+        <input type="checkbox" id="toggle-float-guide" onchange="toggleFloatingGuide()" />
+        <span data-i18n="float_switch">📌 独立悬浮对照窗（关=合并内页）</span>
+      </label>
+    </div>
+
+    <div class="content">
+      <div class="toast" id="global-toast" style="margin-top:0;margin-bottom:12px;"></div>
+
+      <div class="privacy-bar">
+        <span data-i18n="privacy_bar">🔒 纯本地离线运行：本软件绝不联网上传任何账密、IP 或本地隐私（仅体检时本机查询出口归属）。</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:#d1fae5;cursor:pointer;white-space:nowrap;">
+          <input type="checkbox" id="toggle-clip-auto" onchange="saveClipToggle()" /> <span data-i18n="clip_toggle">切回窗口自动识别剪贴板 IP 四件套</span>
+        </label>
+      </div>
+
+      <div class="warn-bar" id="accel-warn-bar" data-i18n="accel_warn">
+        ⚠️ 游戏加速器冲突警告：使用 UU / 雷神 / 迅游等加速器时，必须选择「纯进程模式」，严禁开路由/虚拟网卡模式与 Clash TUN 抢网卡；不确定请先关闭 Claude 与 Chrome。
+      </div>
+
+      <!-- 标签 1：4 步极速上车 -->
+      <div id="pane-wizard" class="pane active">
+        <div class="card">
+          <h2 data-i18n="wizard_title">纯新人 4 步无脑通关（按顺序走，绝不卡死）</h2>
+          <div class="step-row">
+            <div class="step-title"><span class="step-badge">1</span><span data-i18n="step1_title">先搞定第一跳机场 ＋ 本机一键安装小猫咪（无需打开第三方下载站）</span></div>
+            <div class="provider-grid" id="airport-grid"></div>
+            <div style="margin-top:10px;padding:12px;border-radius:10px;background:var(--panel-2);border:1px solid rgba(16,185,129,0.35);">
+              <div style="font-size:12px;font-weight:700;color:#a7f3d0;margin-bottom:8px;" id="sub-import-title">🔗 买完机场把第 3 个链接粘这里，一键导入小猫咪（开系统代理后就能顺畅买第 2 步固定 IP）</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="sub-url-input" placeholder="粘贴机场第 3 个链接 (https://...format=clash)" style="flex:1;min-width:220px;" />
+                <button class="btn-ghost" style="padding:8px 12px;font-size:12px;" onclick="pasteSubUrl()" id="btn-paste-sub">📋 粘贴</button>
+                <button class="btn-green" style="padding:8px 14px;font-size:12px;" onclick="importSubToClash()" id="btn-import-sub">🚀 一键导入小猫咪</button>
+              </div>
+              <div id="sub-import-status" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+            </div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-title"><span class="step-badge">2</span><span data-i18n="step2_title">在小猫咪导入机场第 3 个订阅链接并开启代理，再去购买独享静态住宅 IP</span></div>
+            <div class="provider-grid" id="provider-grid"></div>
+            <div style="font-size:11px;color:var(--muted);margin-top:8px;" id="aff-disclosure"></div>
+          </div>
+
+          <div class="step-row">
+            <div class="step-title"><span class="step-badge">3</span><span data-i18n="step3_title">复制静态 IP 四件套（IP:端口:用户名:密码），写入 Clash 并开 TUN 上防漏锁</span></div>
+            <div class="form-grid">
+              <div><label data-i18n="lbl_ip">静态 IP 地址</label><input type="text" id="s-server" placeholder="198.51.100.10" /></div>
+              <div><label data-i18n="lbl_port">端口</label><input type="number" id="s-port" value="12323" /></div>
+              <div><label data-i18n="lbl_user">用户名</label><input type="text" id="s-user" placeholder="Username" /></div>
+              <div><label data-i18n="lbl_pass">密码</label><input type="password" id="s-pass" placeholder="Password" /></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-ghost" onclick="scanClipboardNow(true)" data-i18n="btn_clip">📋 从剪贴板自动识别填充</button>
+              <button class="btn-green" onclick="openApplyModal()" data-i18n="btn_apply_free">⚡ 一键自动写入 Clash（免费开放）</button>
+              <button class="btn-primary" onclick="quickGenerateAndCopy()" data-i18n="btn_copy_script">仅生成并复制脚本</button>
+            </div>
+            <div class="beg-bar">
+              <span data-i18n="beg_text">🥺 一键写入已完全免费开放！如果帮你省了半小时折腾，求求请穷学生作者喝杯冰美式嘛 (｡•́︿•̀｡) ♡</span>
+              <a onclick="showPane('pane-pro')" data-i18n="beg_link">去支持一下 / 解锁红绿灯守护 →</a>
+            </div>
+            <div class="toast" id="quick-gen-toast"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 标签 2：Pro 懒人工具箱与激活 -->
+      <div id="pane-pro" class="pane">
+        <div class="card" style="background:linear-gradient(135deg,rgba(37,99,235,0.16),rgba(16,185,129,0.12));border-color:rgba(59,130,246,0.4);">
+          <h2><span data-i18n="pro_title">RSA 非对称加密 Pro 永久版激活</span> <a class="btn-link btn-primary" id="pro-cta" href="#" target="_blank" rel="noopener" data-i18n="pro_cta">获取永久激活码 ↗</a></h2>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;" id="pro-desc" data-i18n="pro_desc">采用非对称公钥验签（私钥永不进入客户端，开源防伪造），一次激活永久解锁全部懒人全自动功能。</p>
+          <div id="lic-bar" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="lic-input" placeholder="SHIELD2.PRO-XXXX.xxxx" style="flex:1;min-width:220px;" />
+            <button class="btn-green" onclick="activateLicense()" data-i18n="btn_activate">验证并激活 Pro</button>
+            <span style="font-size:11px;color:var(--muted);" id="lic-hwid"></span>
+          </div>
+          <div class="toast" id="lic-toast"></div>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="pro_kit_title">Pro 永久版 3 大懒人自动化能力</h2>
+          <div class="provider-grid">
+            <div class="provider-card">
+              <div>
+                <div class="provider-head">
+                  <span class="provider-name" data-i18n="guard_title">🛡️ 右下角红绿灯常驻守护</span>
+                  <span class="tag open" id="guard-status-tag">未运行</span>
+                </div>
+                <p class="provider-desc" style="margin-top:6px;" data-i18n="guard_desc">每 45 秒静默巡检：TUN 断线提醒、加速器抢网卡红灯报警、Claude 更新 MSIX 新版本自动补锁。</p>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-green" style="flex:1;" onclick="toggleGuard('start')" data-i18n="btn_guard_start">启动后台守护</button>
+                <button class="btn-ghost" onclick="toggleGuard('stop')" data-i18n="btn_guard_stop">停止</button>
+              </div>
+            </div>
+
+            <div class="provider-card">
+              <div>
+                <div class="provider-head">
+                  <span class="provider-name" data-i18n="tz_title">🕒 一键锁死目标国家时区</span>
+                  <span class="tag blue">Anti UTC+8</span>
+                </div>
+                <p class="provider-desc" style="margin-top:6px;" data-i18n="tz_desc">自动关闭 Windows 自动时区，并锁定与你静态 IP 匹配的地区时区。</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <select id="pro-tz-select" onchange="this.dataset.userTouched='1'" style="flex:1;min-width:140px;">
+                  <option value="Korea Standard Time">韩国 · 首尔 (UTC+9)</option>
+                  <option value="Tokyo Standard Time">日本 · 东京 (UTC+9)</option>
+                  <option value="Singapore Standard Time">新加坡 (UTC+8)</option>
+                  <option value="Taipei Standard Time">中国台湾 · 台北 (UTC+8)</option>
+                  <option value="Pacific Standard Time">美国 · 美西洛杉矶 (PST)</option>
+                  <option value="Central Standard Time">美国 · 美中芝加哥 (CST)</option>
+                  <option value="Eastern Standard Time">美国 · 美东纽约 (EST)</option>
+                  <option value="GMT Standard Time">英国 · 伦敦 (GMT/BST)</option>
+                  <option value="W. Europe Standard Time">德国 / 荷兰 / 欧洲中部 (CET)</option>
+                  <option value="AUS Eastern Standard Time">澳大利亚 · 悉尼 (AEST)</option>
+                  <option value="China Standard Time">恢复中国北京 (UTC+8)</option>
+                </select>
+                <button class="btn-primary" onclick="applyProTimezone()" data-i18n="btn_tz_lock">锁定</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <span style="font-size:13px;font-weight:700;" data-i18n="prof_title">🔄 多账号情景一键秒切（同步切换 Clash IP ＋ 系统时区）</span>
+              <div style="display:flex;gap:8px;">
+                <input type="text" id="pro-prof-name" placeholder="Profile Name" style="width:165px;" />
+                <button class="btn-ghost" onclick="saveCurrentProfile()" data-i18n="btn_prof_save">保存当前四件套</button>
+              </div>
+            </div>
+            <div id="profiles-list" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);">暂无已保存情景。</div>
+          </div>
+          <div class="toast" id="pro-kit-toast"></div>
+        </div>
+      </div>
+
+      <!-- 标签 3：AI 官网与免费薅羊毛 -->
+      <div id="pane-links" class="pane">
+        <div class="card">
+          <h2 data-i18n="links_ai_title">🌐 主流 AI 官网与客户端正版直达（防钓鱼假站）</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="ai-links-grid"></div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="links_api_title">🔑 各大厂官方 API 开放平台</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="api-links-grid"></div>
+        </div>
+        <div class="card">
+          <h2 data-i18n="links_free_title">🎁 正规免费薅羊毛 AI 官方入口（零月费白嫖高额度）</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="free-ai-links-grid"></div>
+        </div>
+      </div>
+
+      <!-- 标签 4：体检扣分与极客明细 -->
+      <div id="pane-audit" class="pane">
+        <div class="card">
+          <h2>当前浏览器实时指纹与 WebRTC 检测 <span class="tag blue" id="geek-browser-tag">--</span></h2>
+          <div class="provider-grid">
+            <div class="provider-card"><div class="provider-desc">语言头</div><div id="b-lang" style="font-weight:700;font-size:13px;">--</div></div>
+            <div class="provider-card"><div class="provider-desc">JS 时区</div><div id="b-tz" style="font-weight:700;font-size:13px;">--</div></div>
+            <div class="provider-card"><div class="provider-desc">WebRTC 本地 IP 探测</div><div id="b-webrtc" style="font-weight:700;font-size:13px;">探测中...</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>五维系统体检扣分明细 <span style="font-size:11px;color:var(--muted);" id="badge-time"></span></h2>
+          <div class="check-list" id="check-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>本机动态扫描到的 AI 客户端与防护状态</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>程序名称</th><th>状态</th><th>实时路径</th></tr></thead>
+              <tbody id="client-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>高级自定义脚本与精细化 Kill Switch</h2>
+          <div class="checks-inline">
+            <label><input type="checkbox" name="ksTarget" value="claude" checked /> Claude</label>
+            <label><input type="checkbox" name="ksTarget" value="antigravity" checked /> Antigravity</label>
+            <label><input type="checkbox" name="ksTarget" value="cursor" checked /> Cursor</label>
+            <label><input type="checkbox" name="ksTarget" value="chrome" checked /> Chrome</label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button class="btn-ghost" onclick="runKillSwitch('preview')">只读预览目标</button>
+            <button class="btn-green" onclick="runKillSwitch('enable')">锁定选中项</button>
+            <button class="btn-red" onclick="runKillSwitch('disable')">全部解锁</button>
+          </div>
+          <div class="toast" id="ks-toast"></div>
+          <pre id="ks-output" style="display:none;"></pre>
+          <pre id="gen-output">// 在「4 步极速上车」点击生成脚本后，此处显示完整 Mihomo 链式防漏代码</pre>
+        </div>
+      </div>
+
+      <!-- 标签 5：6 步傻瓜图文教程（由 /guide.js 动态渲染，支持中/英自动切换） -->
+      <div id="pane-guide" class="pane">
+        <div class="card">
+          <h2><span data-i18n="nav_guide">📖 看图照做教程</span> <button class="btn-primary" onclick="document.getElementById('toggle-float-guide').checked=true;toggleFloatingGuide();" data-i18n="float_switch">📌 弹出悬浮小窗对照做</button></h2>
+          <div id="guide-steps-container" style="display:grid;gap:14px;"></div>
+        </div>
+      </div>
+
+      <!-- 标签 6：安全边界与防封真相（大白话版，支持 10 国语言） -->
+      <div id="pane-safety" class="pane">
+        <div class="card" style="border-color:rgba(245,158,11,0.45);">
+          <h2 data-i18n="safety_title">📌 说句实在话：能不能保证 100% 永不封号？</h2>
+          <div style="font-size:13px;line-height:1.9;color:#e2e8f0;">
+            <p data-i18n="safety_p1">大实话：世界上没有任何软件敢保证 100% 不封号。如果你自己用黑卡付款，或者手机直接在国内网络登了同一个号，神仙也救不了。</p>
+            <p data-i18n="safety_p2">这个工具能帮你做到的：把电脑漏网的可能性压到最低——梯子一断立刻断网不漏真 IP、自动关掉浏览器防漏开关、对齐国外时间、发现游戏加速器打架马上提醒。</p>
+            <p data-i18n="safety_p3">你只要记住这 3 条就最稳：1. 别用手机在国内直连登同一个主号；2. 别用来源不明的黑卡付款；3. 开游戏加速器只选「进程模式」，别开全局。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 透明确认弹窗：检测到剪贴板代理四件套 -->
+  <div class="modal-mask" id="clip-modal">
+    <div class="modal-box">
+      <h3 style="margin:0 0 8px;">📋 检测到你刚复制了一组代理四件套</h3>
+      <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.6;">纯本地离线识别，<b>绝不向任何外部服务器上传你的账号密码</b>（可在顶部随时关闭）。是否自动填入？</p>
+      <div class="modal-kv" id="clip-modal-kv"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn-ghost" onclick="closeClipModal()">取消</button>
+        <button class="btn-primary" onclick="confirmClipFill(false)">仅填入表单</button>
+        <button class="btn-green" onclick="confirmClipFill(true)">填入并预检写入 Clash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 一键写入 Clash 预检与讨赏确认弹窗 -->
+  <div class="modal-mask" id="apply-modal">
+    <div class="modal-box" style="max-width:540px;">
+      <h3 style="margin:0 0 6px;" data-i18n="am_title">⚡ 写入 Clash 前环境预检与确认</h3>
+      <p style="margin:0;font-size:12px;color:var(--muted);line-height:1.5;" id="am-subtitle" data-i18n="am_sub">正在检测本机 Clash Verge Rev 安装、运行状态与订阅策略组...</p>
+      <div class="preflight-list" id="am-checks"></div>
+
+      <div id="am-group-row" style="margin-bottom:10px;display:none;">
+        <label style="font-size:12px;color:#cbd5e1;margin-bottom:4px;" data-i18n="am_group_lbl">第一跳机场策略组（已自动从你的订阅读取）：</label>
+        <select id="am-airport-group"></select>
+      </div>
+
+      <div class="beg-bar" style="margin-top:4px;margin-bottom:12px;">
+        <span data-i18n="am_beg">🥺 一键写入完全免费开放，绝不套路！如果帮你省了半小时折腾，求求请穷学生作者喝杯冰美式嘛 (｡•́︿•̀｡) ♡</span>
+        <a onclick="closeApplyModal();showPane('pane-pro');" data-i18n="am_beg_btn">去支持一下 (Pro) →</a>
+      </div>
+
+      <div class="toast" id="am-result" style="margin-top:0;margin-bottom:10px;"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;" id="am-actions">
+        <button class="btn-ghost" onclick="closeApplyModal()" data-i18n="btn_cancel">取消</button>
+        <button class="btn-primary" id="am-fix-btn" style="display:none;" onclick="fixClashFromModal()">一键安装/启动小猫咪</button>
+        <button class="btn-green" id="am-confirm-btn" onclick="confirmApplyClash()" data-i18n="btn_confirm_write">确认写入 Clash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配置完成后：必做刷新提醒 + 按电脑时区定制的地区避坑 + 温和 Pro 时区科普弹窗 -->
+  <div class="modal-mask" id="post-apply-modal">
+    <div class="modal-box" style="max-width:560px;">
+      <h3 style="margin:0 0 8px;color:#34d399;" id="pam-title">✅ 静态 IP 规则已成功写入小猫咪！</h3>
+      <div style="padding:10px 12px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);font-size:13px;line-height:1.6;color:#d1fae5;margin-bottom:12px;" id="pam-refresh-box">
+        <b>最后必做一步：</b>现在切回小猫咪（Clash Verge Rev）→ 点左侧「<b>订阅</b>」→ 点卡片右上角 <b>刷新 🔄</b>，让 <b>🛡️ AI专用出口</b> 立刻生效！
+      </div>
+
+      <div id="pam-region-card" style="padding:11px 13px;border-radius:10px;background:rgba(59,130,246,0.10);border:1px solid rgba(59,130,246,0.38);font-size:12px;line-height:1.65;color:#dbeafe;margin-bottom:12px;"></div>
+
+      <div id="pam-tz-box" style="padding:11px 13px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px dashed rgba(245,158,11,0.42);font-size:12px;line-height:1.65;color:#fef3c7;margin-bottom:14px;"></div>
+
+      <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn-primary" id="pam-tz-free-btn" style="font-size:12px;padding:8px 12px;" onclick="applyFreeTimezoneOnce()">🕒 免费自动对齐电脑时区（单次生效·不锁定）</button>
+        <span id="pam-tz-free-status" style="font-size:12px;color:#a7f3d0;"></span>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+        <button class="btn-ghost" id="pam-pro-btn" style="font-size:12px;color:#93c5fd;border-color:rgba(59,130,246,0.4);" onclick="closePostApplyModal();showPane('pane-pro');">👑 看看 Pro 时区同步工具 →</button>
+        <button class="btn-green" id="pam-ok-btn" onclick="closePostApplyModal()">我知道了，去小猫咪点刷新</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/guide.js"></script>
+  <script>
+    function showPane(id) {
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      const el = document.getElementById(id);
+      if (el) el.classList.add('active');
+      const btn = document.querySelector(`.nav-item[data-pane="${id}"]`);
+      if (btn) btn.classList.add('active');
+    }
+
+    function openGuideSmart() {
+      if (document.getElementById('toggle-float-guide').checked) {
+        toggleFloatingGuide(true);
+      } else {
+        showPane('pane-guide');
+      }
+    }
+
+    async function toggleFloatingGuide(forceOpen) {
+      const cb = document.getElementById('toggle-float-guide');
+      const open = (typeof forceOpen === 'boolean') ? forceOpen : cb.checked;
+      cb.checked = open;
+      const res = await fetch('/api/floating-guide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ open })
+      });
+      const data = await res.json();
+      showGlobalToast(data.message || (open ? '已打开独立置顶悬浮窗' : '已合并回主界面'));
+      if (!open) showPane('pane-guide');
+    }
+
+    async function syncFloatGuideState() {
+      try {
+        const res = await fetch('/api/floating-guide');
+        const data = await res.json();
+        document.getElementById('toggle-float-guide').checked = !!data.floating;
+      } catch (_) {}
+    }
+
+    function showGlobalToast(msg) {
+      const t = document.getElementById('global-toast');
+      t.className = 'toast show';
+      t.textContent = msg;
+    }
+
+    function updateGauge(score, grade) {
+      const fg = document.getElementById('gauge-fg');
+      const num = document.getElementById('score-num');
+      const gr = document.getElementById('score-grade');
+      const offset = 345 - (345 * Math.max(0, Math.min(100, score)) / 100);
+      fg.style.strokeDashoffset = offset;
+      const color = score >= 85 ? '#10b981' : (score >= 55 ? '#f59e0b' : '#ef4444');
+      fg.style.stroke = color;
+      num.textContent = score;
+      num.style.color = color;
+      gr.textContent = grade;
+      gr.style.color = color;
+    }
+
+    async function runAudit() {
+      const btn = document.getElementById('btn-audit');
+      btn.disabled = true; btn.textContent = (currentLang === 'zh') ? '检查中...' : 'Checking...';
+      try {
+        const res = await fetch('/api/audit?lang=' + encodeURIComponent(currentLang || 'zh'));
+        const data = await res.json();
+        updateGauge(data.score, data.grade);
+        const adminEl = document.getElementById('badge-admin');
+        window._lastIsAdmin = !!data.isAdmin;
+        const cdict = (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS[currentLang]) || (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS.en) || {};
+        adminEl.textContent = data.isAdmin ? (cdict.admin_ok || 'Admin Ready') : (cdict.admin_warn || 'Need Admin');
+        adminEl.className = 'side-admin ' + (data.isAdmin ? 'ok' : 'warn');
+        document.getElementById('badge-time').textContent = '更新于 ' + data.timestamp;
+        document.getElementById('stat-ip').textContent = data.ipInfo ? `${data.ipInfo.ip} (${data.ipInfo.country})` : '出口查询失败';
+
+        // 按用户当前检测到的静态 IP 归属地，自动选中对应的目标时区（避免小白误点错国家）
+        if (data.ipInfo && data.ipInfo.timezone) {
+          const ianaToWin = {
+            'Asia/Seoul': 'Korea Standard Time',
+            'Asia/Tokyo': 'Tokyo Standard Time',
+            'Asia/Singapore': 'Singapore Standard Time',
+            'Asia/Taipei': 'Taipei Standard Time',
+            'America/Los_Angeles': 'Pacific Standard Time',
+            'America/Chicago': 'Central Standard Time',
+            'America/New_York': 'Eastern Standard Time',
+            'Europe/London': 'GMT Standard Time',
+            'Europe/Berlin': 'W. Europe Standard Time',
+            'Europe/Amsterdam': 'W. Europe Standard Time',
+            'Europe/Paris': 'W. Europe Standard Time',
+            'Europe/Zurich': 'W. Europe Standard Time',
+            'Australia/Sydney': 'AUS Eastern Standard Time',
+            'Australia/Melbourne': 'AUS Eastern Standard Time'
+          };
+          const matchedTz = ianaToWin[data.ipInfo.timezone];
+          const tzSel = document.getElementById('pro-tz-select');
+          if (matchedTz && tzSel && !tzSel.dataset.userTouched) {
+            tzSel.value = matchedTz;
+          }
+        }
+
+        const accelBar = document.getElementById('accel-warn-bar');
+        if (data.accelWarning) {
+          accelBar.className = 'warn-bar danger';
+          accelBar.innerHTML = '🚨 <b>实时冲突警告</b>：' + escapeHtml(data.accelWarning);
+        } else {
+          accelBar.className = 'warn-bar';
+          accelBar.innerHTML = '⚠️ <b>游戏加速器冲突警告</b>：使用 UU / 雷神 / 迅游等加速器时，<b>必须选择「纯进程模式」</b>，严禁开路由/虚拟网卡模式与 Clash TUN 抢网卡；不确定请先关闭 Claude 与 Chrome。';
+        }
+
+        document.getElementById('check-list').innerHTML = (data.checks || []).map(c => `
+          <div class="check-item ${c.status}">
+            <div class="check-head">
+              <span class="check-title">${escapeHtml(c.title)}</span>
+              <span class="check-pts">${c.points} / ${c.maxPoints}</span>
+            </div>
+            <div class="check-sum">${escapeHtml(c.summary)}</div>
+            <div class="check-adv">${escapeHtml(c.advice)}</div>
+          </div>
+        `).join('');
+
+        const clients = data.clients || [];
+        document.getElementById('client-tbody').innerHTML = clients.length ? clients.map(cl => `
+          <tr>
+            <td>${escapeHtml(cl.app)}</td>
+            <td><span class="tag ${cl.locked ? 'locked' : 'open'}">${cl.locked ? '已上锁' : '裸连'}</span></td>
+            <td class="path-cell">${escapeHtml(cl.path)}</td>
+          </tr>
+        `).join('') : '<tr><td colspan="3" style="color:var(--muted);">未检测到受检 AI 客户端</td></tr>';
+      } catch (e) {
+        showGlobalToast('体检失败: ' + e.message);
+      } finally {
+        const d = (window.AI_SHIELD_I18N && window.AI_SHIELD_I18N[currentLang]) || {};
+        btn.disabled = false; btn.textContent = d.btn_reaudit || 'Re-Audit';
+      }
+    }
+
+    async function oneClickProtect() {
+      showGlobalToast('正在一键锁定全部 AI 客户端并加固 Chrome...');
+      const res = await fetch('/api/killswitch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'enable', targets: ['claude','antigravity','cursor','chrome'] })
+      });
+      const data = await res.json();
+      showGlobalToast(data.message || JSON.stringify(data));
+      if (data.ok) runAudit();
+    }
+
+    async function oneClickRestore() {
+      showGlobalToast('正在解除防漏锁并还原 Chrome 策略...');
+      const res = await fetch('/api/killswitch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disable', targets: ['claude','antigravity','cursor','chrome'] })
+      });
+      const data = await res.json();
+      showGlobalToast(data.message || JSON.stringify(data));
+      if (data.ok) runAudit();
+    }
+
+    async function runKillSwitch(action) {
+      const targets = Array.from(document.querySelectorAll('input[name="ksTarget"]:checked')).map(i => i.value);
+      const toast = document.getElementById('ks-toast');
+      const pre = document.getElementById('ks-output');
+      toast.className = 'toast show'; toast.textContent = '执行中...';
+      const res = await fetch('/api/killswitch', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, targets })
+      });
+      const data = await res.json();
+      if (action === 'preview') {
+        toast.textContent = `预览完成：共 ${data.count} 个目标，物理网卡：${(data.physAdapters || []).join(', ')}`;
+        pre.style.display = 'block';
+        pre.textContent = (data.clients || []).map(c => `[${c.app}] ${c.path}`).join('\n');
+      } else {
+        toast.textContent = data.message || JSON.stringify(data);
+        pre.style.display = 'none';
+        if (data.ok) runAudit();
+      }
+    }
+
+    let clashInstalled = false;
+    let cachedAffCfg = null;
+
+    function updateClashButtonText() {
+      const btn = document.getElementById('btn-clash-local');
+      const badge = document.getElementById('clash-install-badge');
+      const c = (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS[currentLang]) || (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS.en) || {};
+      if (!btn) return;
+      if (clashInstalled) {
+        btn.textContent = c.clash_btn_launch || '✅ Clash Installed · Open Now';
+        btn.className = 'btn-green';
+        if (badge) { badge.textContent = c.clash_ready || 'Ready'; badge.className = 'tag locked'; }
+      } else {
+        btn.textContent = c.clash_btn_install || '⚡ 1-Click Install Clash';
+        btn.className = 'btn-primary';
+        if (badge) { badge.textContent = c.clash_need || 'Auto-Install'; badge.className = 'tag blue'; }
+      }
+    }
+
+    async function refreshClashInstallStatus() {
+      try {
+        const res = await fetch('/api/clash-status');
+        const st = await res.json();
+        clashInstalled = !!st.installed;
+        updateClashButtonText();
+      } catch (_) {}
+    }
+
+    async function pasteSubUrl() {
+      const st = document.getElementById('sub-import-status');
+      try {
+        const text = (await navigator.clipboard.readText() || '').trim();
+        if (!text) { st.style.color = 'var(--yellow)'; st.textContent = currentLang === 'zh' ? '剪贴板为空，请先在机场后台复制第 3 个链接。' : 'Clipboard is empty.'; return; }
+        document.getElementById('sub-url-input').value = text;
+        st.style.color = 'var(--green)';
+        st.textContent = currentLang === 'zh' ? '✅ 已粘贴订阅链接，点右侧「一键导入小猫咪」即可！' : '✅ Pasted! Now click Import to Clash.';
+      } catch (e) {
+        st.style.color = 'var(--yellow)';
+        st.textContent = currentLang === 'zh' ? '请直接在输入框按 Ctrl+V 粘贴链接。' : 'Please press Ctrl+V in the input box.';
+      }
+    }
+
+    async function importSubToClash() {
+      const inp = document.getElementById('sub-url-input');
+      const st = document.getElementById('sub-import-status');
+      const url = (inp.value || '').trim();
+      if (!/^https?:\/\/\S+/.test(url)) {
+        st.style.color = 'var(--red)';
+        st.textContent = currentLang === 'zh' ? '请先粘贴以 http:// 或 https:// 开头的第 3 个订阅链接！' : 'Please paste a valid http(s):// subscription URL.';
+        return;
+      }
+      st.style.color = 'var(--muted)';
+      st.textContent = currentLang === 'zh' ? '正在唤醒小猫咪自动导入订阅...' : 'Launching Clash to import subscription...';
+      try {
+        const res = await fetch('/api/import-sub', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          st.style.color = 'var(--green)';
+          st.textContent = '✅ ' + (data.message || 'Imported!');
+          showGlobalToast(currentLang === 'zh' ? '✅ 已唤醒小猫咪导入！打开小猫咪「系统代理」后即可顺畅购买第 2 步 IP' : '✅ Sent to Clash! Turn ON System Proxy before Step 2.');
+        } else {
+          st.style.color = 'var(--red)';
+          st.textContent = '❌ ' + (data.error || 'Failed');
+        }
+      } catch (e) {
+        st.style.color = 'var(--red)';
+        st.textContent = '❌ ' + e.message;
+      }
+    }
+
+    async function handleClashLocalAction() {
+      const action = clashInstalled ? 'launch' : 'install';
+      showGlobalToast(clashInstalled ? '正在启动 Clash Verge Rev...' : '正在调用 Windows 官方 winget 安装小猫咪...');
+      const res = await fetch('/api/clash-action', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      const data = await res.json();
+      showGlobalToast(data.message || JSON.stringify(data));
+      setTimeout(refreshClashInstallStatus, 4000);
+    }
+
+    function renderLocalizedCards() {
+      const cfg = cachedAffCfg;
+      if (!cfg) return;
+      const c = (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS[currentLang]) || (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS.en) || {};
+      const renderCard = (p) => {
+        const prefix = p.id || '';
+        const name = (prefix && c[prefix + '_name']) ? c[prefix + '_name'] : p.name;
+        const badge = (prefix && c[prefix + '_badge']) ? c[prefix + '_badge'] : (p.badge || '');
+        const desc = (prefix && c[prefix + '_desc']) ? c[prefix + '_desc'] : p.desc;
+        const cta = (prefix && c[prefix + '_cta']) ? c[prefix + '_cta'] : (p.cta || 'Open ↗');
+        return `
+          <div class="provider-card">
+            <div>
+              <div class="provider-head">
+                <span class="provider-name">${escapeHtml(name)}</span>
+                <span class="tag blue">${escapeHtml(badge)}</span>
+              </div>
+              <p class="provider-desc" style="margin-top:6px;">${escapeHtml(desc)}</p>
+            </div>
+            <a class="btn-link btn-primary" href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(cta)}</a>
+            ${(p.mirrors && p.mirrors.length) ? `<div style="margin-top:6px;text-align:center;font-size:11px;color:var(--muted);line-height:1.6;">
+              <span>${currentLang === 'zh' ? '打不开换线路：' : (currentLang === 'zh-TW' ? '打不開換線路：' : 'Mirrors: ')}</span>${p.mirrors.map(m => `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener" style="color:#93c5fd;text-decoration:underline;margin:0 3px;">${escapeHtml((currentLang === 'zh' || currentLang === 'zh-TW') ? m.label : m.en)}</a>`).join('·')}
+            </div>` : ''}
+          </div>
+        `;
+      };
+      const step1Html = (cfg.airports || []).map(renderCard).join('');
+      const clashCard = cfg.clashDownload ? `
+        <div class="provider-card">
+          <div>
+            <div class="provider-head">
+              <span class="provider-name">${escapeHtml(c.clash_name || cfg.clashDownload.name)}</span>
+              <span class="tag blue" id="clash-install-badge">${escapeHtml(c.clash_need || 'Auto-Install')}</span>
+            </div>
+            <p class="provider-desc" style="margin-top:6px;">${escapeHtml(c.clash_desc || cfg.clashDownload.desc)}</p>
+          </div>
+          <button class="btn-green" id="btn-clash-local" onclick="handleClashLocalAction()" style="width:100%;">...</button>
+        </div>
+      ` : '';
+      document.getElementById('airport-grid').innerHTML = step1Html + clashCard;
+      updateClashButtonText();
+      const subTitleEl = document.getElementById('sub-import-title');
+      const subInputEl = document.getElementById('sub-url-input');
+      const subPasteEl = document.getElementById('btn-paste-sub');
+      const subBtnEl = document.getElementById('btn-import-sub');
+      if (subTitleEl) {
+        if (currentLang === 'zh') {
+          subTitleEl.textContent = '🔗 买完机场把第 3 个链接粘这里，一键导入小猫咪（开系统代理后就能顺畅买第 2 步固定 IP）';
+          subInputEl.placeholder = '粘贴机场第 3 个链接 (https://...format=clash)';
+          subPasteEl.textContent = '📋 粘贴';
+          subBtnEl.textContent = '🚀 一键导入小猫咪';
+        } else if (currentLang === 'zh-TW') {
+          subTitleEl.textContent = '🔗 買完節點把第 3 個連結貼這裡，一鍵匯入小貓咪（開系統代理後即可順暢買第 2 步固定 IP）';
+          subInputEl.placeholder = '貼上第 3 個訂閱連結 (https://...format=clash)';
+          subPasteEl.textContent = '📋 貼上';
+          subBtnEl.textContent = '🚀 一鍵匯入小貓咪';
+        } else {
+          subTitleEl.textContent = '🔗 Paste your Link #3 below to 1-click import into Clash (turn ON System Proxy before Step 2)';
+          subInputEl.placeholder = 'Paste Link #3 here (https://...format=clash)';
+          subPasteEl.textContent = '📋 Paste';
+          subBtnEl.textContent = '🚀 1-Click Import to Clash';
+        }
+      }
+
+      document.getElementById('provider-grid').innerHTML = (cfg.providers || []).map(renderCard).join('');
+      document.getElementById('aff-disclosure').textContent = c.disclosure || cfg.disclosure || '';
+
+      if (cfg.pro && (cfg.pro.url || cfg.pro.globalUrl)) {
+        const d = (window.AI_SHIELD_I18N && window.AI_SHIELD_I18N[currentLang]) || {};
+        const hasRealCn = cfg.pro.cnUrl && !cfg.pro.cnUrl.includes('YOUR_MBD_ID');
+        const targetProUrl = ((currentLang === 'zh' || currentLang === 'zh-TW') && hasRealCn)
+          ? cfg.pro.cnUrl
+          : (cfg.pro.globalUrl || cfg.pro.url);
+        document.getElementById('pro-cta').href = targetProUrl;
+        document.getElementById('pro-cta').textContent = d.pro_cta || cfg.pro.cta || 'Get Pro ↗';
+      }
+    }
+
+    async function loadAffiliates() {
+      try {
+        const res = await fetch('/api/config');
+        const cfg = await res.json();
+        cachedAffCfg = cfg;
+        renderLocalizedCards();
+        if (window.renderVisualGuide) window.renderVisualGuide(currentLang);
+        refreshClashInstallStatus();
+
+        document.getElementById('ai-links-grid').innerHTML = (cfg.aiLinks || []).map(l =>
+          `<a class="btn-link btn-ghost" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.name)} ↗</a>`
+        ).join('');
+        document.getElementById('api-links-grid').innerHTML = (cfg.apiLinks || []).map(l =>
+          `<a class="btn-link btn-ghost" style="border-color:rgba(139,92,246,0.35);color:#ddd6fe;" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.name)} ↗</a>`
+        ).join('');
+        document.getElementById('free-ai-links-grid').innerHTML = (cfg.freeAiLinks || []).map(l =>
+          `<a class="btn-link btn-ghost" style="border-color:rgba(16,185,129,0.35);color:#d1fae5;" href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.name)} ↗</a>`
+        ).join('');
+      } catch (_) {}
+    }
+
+    async function loadLicense() {
+      try {
+        const res = await fetch('/api/license');
+        const lic = await res.json();
+        document.getElementById('lic-hwid').textContent = '设备指纹: ' + (lic.hwid || '--');
+        if (lic.activated) {
+          document.getElementById('side-pro-tag').textContent = '已激活';
+          document.getElementById('lic-bar').innerHTML = `<span class="tag locked">PRO 永久版已激活 (RSA 公钥验证通过)</span><span style="font-size:11px;color:var(--muted);font-family:monospace;">设备 ${escapeHtml(lic.hwid)}</span>`;
+        }
+      } catch (_) {}
+    }
+
+    async function activateLicense() {
+      const key = document.getElementById('lic-input').value.trim();
+      const toast = document.getElementById('lic-toast');
+      toast.className = 'toast show'; toast.textContent = 'RSA 公钥验签中...';
+      const res = await fetch('/api/license', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key })
+      });
+      const data = await res.json();
+      toast.textContent = data.message || JSON.stringify(data);
+      if (data.ok) loadLicense();
+    }
+
+    async function quickGenerateAndCopy() {
+      const port = parseInt(document.getElementById('s-port').value, 10) || 12323;
+      const payload = {
+        airportGroup: 'JMS', nodeName: '🏠 独享静态家宽',
+        server: document.getElementById('s-server').value.trim() || '198.51.100.10',
+        port, username: document.getElementById('s-user').value.trim() || 'demo_user',
+        password: document.getElementById('s-pass').value || 'demo_pass',
+        protocol: (port === 12323 ? 'http' : 'socks5'), tls: false, lockAntigravity: true
+      };
+      const res = await fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      document.getElementById('gen-output').textContent = data.script;
+      const toast = document.getElementById('quick-gen-toast');
+      toast.className = 'toast show';
+      try {
+        await navigator.clipboard.writeText(data.script);
+        toast.textContent = '已生成并复制到剪贴板！请粘进 Clash Verge Rev → 订阅 → 全局扩展脚本。';
+      } catch (_) {
+        toast.textContent = '脚本已生成，请切到「体检扣分与极客明细」复制。';
+      }
+    }
+
+    let pendingApplyProto = null;
+    function closeApplyModal() {
+      document.getElementById('apply-modal').classList.remove('show');
+    }
+
+    let lastAppliedServerIp = '';
+    function closePostApplyModal() {
+      document.getElementById('post-apply-modal').classList.remove('show');
+    }
+
+    async function applyFreeTimezoneOnce() {
+      const btn = document.getElementById('pam-tz-free-btn');
+      const st = document.getElementById('pam-tz-free-status');
+      btn.disabled = true;
+      st.style.color = 'var(--muted)';
+      st.textContent = currentLang === 'zh' ? '正在按静态 IP 国家自动调整电脑时区...' : 'Matching Windows timezone to your Static IP...';
+      try {
+        const res = await fetch('/api/apply-timezone-once', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip: lastAppliedServerIp })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          st.style.color = 'var(--green)';
+          st.textContent = (currentLang === 'zh')
+            ? `✅ 已改为 ${data.tzId}（未锁定，重启/换网可能跳回；Pro 可永久锁死）`
+            : `✅ Set to ${data.tzId} (Unlocked — may revert on reboot; Pro locks it permanently)`;
+        } else {
+          st.style.color = 'var(--red)';
+          st.textContent = '❌ ' + (data.error || 'Failed');
+        }
+      } catch (e) {
+        st.style.color = 'var(--red)';
+        st.textContent = '❌ ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openPostApplyModal(serverIp) {
+      lastAppliedServerIp = serverIp || '';
+      const isProUser = !!(document.getElementById('nav-pro-badge') && document.getElementById('nav-pro-badge').classList.contains('pro'));
+      const stReset = document.getElementById('pam-tz-free-status');
+      if (stReset) stReset.textContent = '';
+      const tzFreeBtn = document.getElementById('pam-tz-free-btn');
+      if (tzFreeBtn) {
+        tzFreeBtn.textContent = (currentLang === 'zh')
+          ? '🕒 免费自动对齐电脑时区（单次生效·不锁定）'
+          : (currentLang === 'zh-TW'
+            ? '🕒 免費自動對齊電腦時區（單次生效·不鎖定）'
+            : (currentLang === 'ru'
+              ? '🕒 Выровнять часовой пояс бесплатно (без блокировки)'
+              : '🕒 Auto-Match PC Timezone Free (Unlocked)'));
+      }
+      const tzId = (window.__osTz || '').trim();
+      const intlTz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').trim();
+      const tzAll = (tzId + ' ' + intlTz).toLowerCase();
+      const isZh = (currentLang === 'zh');
+      const isTw = (currentLang === 'zh-TW');
+      const isRu = (currentLang === 'ru');
+
+      const titleEl = document.getElementById('pam-title');
+      const refEl = document.getElementById('pam-refresh-box');
+      const regEl = document.getElementById('pam-region-card');
+      const tzEl = document.getElementById('pam-tz-box');
+      const proBtn = document.getElementById('pam-pro-btn');
+      const okBtn = document.getElementById('pam-ok-btn');
+
+      if (isZh) {
+        titleEl.textContent = '✅ 静态 IP 规则已成功写入小猫咪！';
+        refEl.innerHTML = '<b>最后必做一步：</b>现在切回小猫咪（Clash Verge Rev）→ 点左侧「<b>订阅</b>」→ 点卡片右上角 <b>刷新 🔄</b>，让 <b>🛡️ AI专用出口</b> 立刻生效！';
+        okBtn.textContent = '我知道了，去小猫咪点刷新';
+        proBtn.textContent = isProUser ? '👑 去 Pro 工具箱一键对齐时区 →' : '👑 了解 Pro 一键时区同步 →';
+      } else if (isTw) {
+        titleEl.textContent = '✅ 靜態 IP 規則已成功寫入小貓咪！';
+        refEl.innerHTML = '<b>最後必做一步：</b>現在切回小貓咪（Clash Verge Rev）→ 點左側「<b>訂閱</b>」→ 點卡片右上角 <b>重新整理 🔄</b>，讓 <b>🛡️ AI專用出口</b> 立即生效！';
+        okBtn.textContent = '我知道了，去小貓咪點重整';
+        proBtn.textContent = isProUser ? '👑 去 Pro 工具箱一鍵對齊時區 →' : '👑 了解 Pro 一鍵時區同步 →';
+      } else if (isRu) {
+        titleEl.textContent = '✅ Статический IP успешно записан в Clash!';
+        refEl.innerHTML = '<b>Последний важный шаг:</b> откройте Clash Verge Rev → «<b>Profiles</b>» → нажмите <b>Обновить 🔄</b> на карточке подписки, чтобы группа <b>🛡️ AI专用出口</b> сразу заработала!';
+        okBtn.textContent = 'Понятно, иду обновить Clash';
+        proBtn.textContent = isProUser ? '👑 Синхронизировать часовой пояс (Pro) →' : '👑 Узнать о синхронизации пояса (Pro) →';
+      } else {
+        titleEl.textContent = '✅ Static IP Rules Written to Clash!';
+        refEl.innerHTML = '<b>One quick final step:</b> switch to Clash Verge Rev → click <b>Profiles</b> → click <b>Refresh 🔄</b> on your subscription card so <b>🛡️ AI专用出口</b> activates immediately!';
+        okBtn.textContent = 'Got it, going to refresh Clash';
+        proBtn.textContent = isProUser ? '👑 Open Pro Timezone Sync →' : '👑 See Pro Timezone Sync →';
+      }
+
+      // 根据电脑系统原生时区智能分类特殊地区避坑提醒
+      let regionHtml = '';
+      const tzLabel = escapeHtml(tzId || intlTz || 'Unknown');
+      const g2aUrl = (cachedAffCfg && cachedAffCfg.regionalPartners && cachedAffCfg.regionalPartners.globalGift && cachedAffCfg.regionalPartners.globalGift.url) || '';
+      const g2aBtnRu = g2aUrl ? `<br/><a href="${escapeHtml(g2aUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:5px 10px;border-radius:7px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;text-decoration:none;">🎁 Купить подарочную карту US Apple / Google (G2A) ↗</a>` : '';
+      const g2aBtnEn = g2aUrl ? `<br/><a href="${escapeHtml(g2aUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:5px 10px;border-radius:7px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;text-decoration:none;">🎁 Get US Apple / Google Gift Cards (G2A · Pix / Local Pay) ↗</a>` : '';
+      if (/russian|belarus|ekaterinburg|novosibirsk|omsk|krasnoyarsk|irkutsk|yakutsk|vladivostok|kaliningrad|moscow|minsk/.test(tzAll)) {
+        regionHtml = isRu
+          ? `<b>🇷🇺 Совет для региона (ваш часовой пояс: ${tzLabel}):</b><br/>Локальные IP и карты банков РФ блокируются OpenAI / Anthropic / Stripe. Рабочие способы оплаты: <b>карта Казахстана/Грузии (IP должен совпадать со страной карты)</b> или <b>US Apple ID + подарочная карта App Store (iOS)</b>.${g2aBtnRu}`
+          : (isZh
+            ? `<b>🇷🇺 检测到你的电脑时区（${tzLabel}）属于俄/白俄地区：</b><br/>当地 IP 与本地卡均受海外 Stripe 限制。当地主流做法是 <b>哈萨克斯坦/格鲁吉亚外卡（IP 需与发卡国一致）</b>，或走 <b>美区 Apple ID 礼品卡 iOS 内购</b>。${g2aBtnEn}`
+            : `<b>🇷🇺 Region Tip (Detected TZ: ${tzLabel}):</b><br/>Local IPs and bank cards in RU/BY are blocked by OpenAI/Anthropic/Stripe. Reliable options: <b>Kazakh/CIS foreign card (match ISP country to card BIN)</b> or <b>US Apple ID + Apple Gift Card (iOS IAP)</b>.${g2aBtnEn}`);
+      } else if (/hong_kong|taipei/.test(tzAll) || isTw) {
+        const cnSubUrl = (cachedAffCfg && cachedAffCfg.regionalPartners && cachedAffCfg.regionalPartners.cnSub && cachedAffCfg.regionalPartners.cnSub.url) || '';
+        const subLinkTw = cnSubUrl ? `<br/><a href="${escapeHtml(cnSubUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:5px 10px;border-radius:7px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;text-decoration:none;">🎬 懶得折騰外卡？正版 AI 代充/合租入口（支援支付寶/微信）↗</a>` : '';
+        regionHtml = isTw
+          ? `<b>🇭🇰🇹🇼 港澳台地區避坑提醒（系統時區：${tzLabel}）：</b><br/><b>香港本土 IP 已被 Claude / OpenAI / Gemini 全面封鎖</b>，請確認你的靜態 ISP 是美/日/英節點；若香港卡在網頁端被拒，改用 <b>美區 Apple ID 禮品卡內購</b> 最穩。${subLinkTw}`
+          : (isZh
+            ? `<b>🇭🇰🇹🇼 港澳台时区提醒（${tzLabel}）：</b><br/>香港本土 IP 已被 Claude/OpenAI/Gemini 封锁，请确认静态 ISP 为美/日/英节点；网页刷卡被拒时改用美区 Apple ID 内购。${subLinkTw}`
+            : `<b>🇭🇰🇹🇼 HK/TW Region Tip (TZ: ${tzLabel}):</b><br/>Hong Kong IPs are geo-blocked by Claude/OpenAI/Gemini. Use a US/JP/UK Static ISP, and switch to US Apple ID Gift Card IAP if web billing rejects HK cards.`);
+      } else if (/w\. europe|central europe|romance|gtb|berlin|paris|madrid|rome|amsterdam|vienna|warsaw/.test(tzAll)) {
+        regionHtml = isZh
+          ? `<b>🇪🇺 检测到欧洲时区（${tzLabel}）：</b><br/>由于 EU AI Act / GDPR 限制，欧盟区部分 AI 新模型与功能会延迟开放；将静态 ISP 选为 <b>美国节点</b> 可提前解锁完整功能。`
+          : `<b>🇪🇺 EU Region Tip (Detected TZ: ${tzLabel}):</b><br/>Due to EU AI Act / GDPR rollouts, several new AI features launch later in the EU. Pairing with a <b>US Static ISP</b> lets you unlock full features early.`;
+      } else if (/e\. south america|sa pacific|argentina|sao_paulo|mexico|bogota|lima|santiago/.test(tzAll)) {
+        regionHtml = isZh
+          ? `<b>🇧🇷 检测到拉美/巴西时区（${tzLabel}）：</b><br/>OpenAI / Claude 网页端不支持 Pix，且本地卡常因未开「国际消费」或 IOF 税被 Stripe 拒付。最稳做法：<b>直接走 iOS / Google Play 商店内购（支持 Pix）</b>，或在银行 App 打开国际消费并多留税费余量。${g2aBtnEn}`
+          : `<b>🇧🇷 LatAm / Brazil Tip (Detected TZ: ${tzLabel}):</b><br/>Pix isn't supported on AI web checkouts and local cards often fail Stripe. Best fix: subscribe via <b>Apple App Store / Google Play (supports Pix)</b>, or enable international purchases (compras no exterior) in your bank app.${g2aBtnEn}`;
+      } else if (/se asia|ho_chi_minh|bangkok|jakarta|manila/.test(tzAll)) {
+        regionHtml = isZh
+          ? `<b>🌏 检测到东南亚时区（${tzLabel}）：</b><br/>部分本地借记卡在 Stripe 定期扣款时容易被拒，若遇到付不了款，直接使用 Apple / Google Play 礼品卡内购最省心。${g2aBtnEn}`
+          : `<b>🌏 SEA Region Tip (Detected TZ: ${tzLabel}):</b><br/>Local debit cards sometimes fail international recurring billing on Stripe. If a web card is declined, use Apple / Google Play Gift Card in-app purchase.${g2aBtnEn}`;
+      } else if (/china|shanghai|beijing/.test(tzAll) || isZh) {
+        const cnSubUrl = (cachedAffCfg && cachedAffCfg.regionalPartners && cachedAffCfg.regionalPartners.cnSub && cachedAffCfg.regionalPartners.cnSub.url) || '';
+        const subLinkZh = cnSubUrl ? `<br/><a href="${escapeHtml(cnSubUrl)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:5px 10px;border-radius:7px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;text-decoration:none;">🎬 懒得折腾苹果礼品卡？正版 AI 代充/合租入口（支付宝直付）↗</a>` : '';
+        regionHtml = `<b>🇨🇳 检测到中国大陆时区（${tzLabel}）：</b><br/>请记住三条底线：<b>① 手机切勿用国内直连登同一个主号；② 游戏加速器只开「进程模式」；③ 自己订阅走支付宝 Pockyt Shop 美区礼品卡最稳</b>（详见第 7 步）。${subLinkZh}`;
+      } else {
+        regionHtml = `<b>🌍 当前系统时区（${tzLabel}）：</b><br/>你的静态住宅 IP（<code>${escapeHtml(serverIp || '')}</code>）已绑定到 <b>🛡️ AI专用出口</b>，日常上网与看视频仍走原分组互不干扰。`;
+      }
+      regEl.innerHTML = regionHtml;
+
+      // 温和不强硬的时区对齐科普 + 免费单次改/Pro永久锁对比
+      if (isZh) {
+        tzEl.innerHTML = `<b>💡 时区防漏提醒：</b>你的电脑当前是 <code>${tzLabel}</code>。如果静态 IP 在美/日/韩，电脑时区不对齐容易被风控标成「代理异常」。点下方蓝色按钮可<b>免费帮你自动改一次电脑时区</b>（注意：免费版<b>不会锁定</b> Windows 自动时区，重启或换网后可能跳回；升级 <b>Pro</b> 可永久锁死防跳回）。`;
+      } else if (isTw) {
+        tzEl.innerHTML = `<b>💡 時區防漏提醒：</b>你的電腦目前是 <code>${tzLabel}</code>。若靜態 IP 在美/日/英，電腦時區未對齊容易被風控標記異常。點下方按鈕可<b>免費自動幫你改一次時區</b>（注意：免費版<b>不會鎖定</b>自動時區，重開機可能跳回；升級 <b>Pro</b> 可永久鎖死防跳回）。`;
+      } else {
+        tzEl.innerHTML = `<b>💡 Timezone Protection Tip:</b> Your PC is currently on <code>${tzLabel}</code>. If your Static IP is in another country, a timezone mismatch may trigger anti-fraud checks. Click the blue button below to <b>auto-match your PC timezone for free</b> (note: free mode <b>does NOT lock</b> Windows Auto-Timezone and may revert on reboot; <b>Pro</b> locks it permanently).`;
+      }
+
+      document.getElementById('post-apply-modal').classList.add('show');
+    }
+
+    async function openApplyModal(forceProto) {
+      pendingApplyProto = forceProto || null;
+      const server = document.getElementById('s-server').value.trim();
+      const port = parseInt(document.getElementById('s-port').value, 10);
+      const user = document.getElementById('s-user').value.trim();
+      const pass = document.getElementById('s-pass').value;
+      const modal = document.getElementById('apply-modal');
+      const checksEl = document.getElementById('am-checks');
+      const resEl = document.getElementById('am-result');
+      const fixBtn = document.getElementById('am-fix-btn');
+      const confirmBtn = document.getElementById('am-confirm-btn');
+      const groupRow = document.getElementById('am-group-row');
+
+      const isZh = (currentLang === 'zh');
+      modal.classList.add('show');
+      resEl.className = 'toast'; resEl.textContent = '';
+      fixBtn.style.display = 'none';
+      groupRow.style.display = 'none';
+      confirmBtn.disabled = true;
+      checksEl.innerHTML = `<div class="pf-row">${isZh ? '⏳ 正在检测本机 Clash Verge Rev 环境与订阅...' : '⏳ Checking local Clash Verge Rev & subscriptions...'}</div>`;
+
+      const rows = [];
+      let canWrite = true;
+
+      // 1. 表单四件套格式校验
+      const ipValid = /^(\d{1,3}\.){3}\d{1,3}$/.test(server) || /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(server);
+      const portValid = Number.isInteger(port) && port >= 1 && port <= 65535;
+      if (!server || !user || !pass || !ipValid || !portValid) {
+        canWrite = false;
+        rows.push({
+          cls: 'err',
+          left: isZh ? '❌ 静态 IP 四件套不完整或格式错误' : '❌ Static IP login details incomplete or invalid',
+          right: isZh ? '请补齐 IP / 端口 / 用户名 / 密码' : 'Fill IP / Port / User / Pass'
+        });
+      } else {
+        const proto = forceProto || ((port === 12323) ? 'http' : 'socks5');
+        rows.push({
+          cls: 'ok',
+          left: isZh ? `✅ 静态 IP 节点：${escapeHtml(server)}:${port} (${proto.toUpperCase()})` : `✅ Static IP: ${escapeHtml(server)}:${port} (${proto.toUpperCase()})`,
+          right: isZh ? '格式校验通过' : 'Format OK'
+        });
+      }
+
+      // 2. 后端预检 Clash 安装、运行、配置目录与策略组
+      try {
+        const r = await fetch('/api/clash-preflight');
+        const pf = await r.json();
+        if (!pf.installed) {
+          canWrite = false;
+          rows.push({ cls: 'err', left: isZh ? '❌ 未检测到 Clash Verge Rev（小猫咪）' : '❌ Clash Verge Rev not found', right: isZh ? '需先安装' : 'Install first' });
+          fixBtn.style.display = 'inline-flex';
+          fixBtn.textContent = isZh ? '⬇️ 一键本机安装小猫咪' : '⬇️ 1-Click Install Clash';
+          fixBtn.dataset.action = 'install';
+        } else {
+          rows.push({ cls: 'ok', left: isZh ? '✅ 已安装 Clash Verge Rev' : '✅ Clash Verge Rev installed', right: pf.running ? (isZh ? '运行中' : 'Running') : (isZh ? '未启动' : 'Stopped') });
+          if (!pf.running) {
+            rows.push({ cls: 'warn', left: isZh ? '⚠️ 小猫咪当前未启动（仍可提前写入脚本）' : '⚠️ Clash is not running (you can still write config)', right: isZh ? '写完后请打开小猫咪' : 'Open Clash after' });
+            fixBtn.style.display = 'inline-flex';
+            fixBtn.textContent = isZh ? '🚀 一键启动小猫咪' : '🚀 Launch Clash';
+            fixBtn.dataset.action = 'launch';
+          }
+        }
+
+        if (!pf.profilesDirExists) {
+          canWrite = false;
+          rows.push({ cls: 'err', left: isZh ? '❌ 未找到 Clash 配置目录 (profiles)' : '❌ Clash profiles folder not found', right: isZh ? '请先打开一次小猫咪' : 'Open Clash once first' });
+        } else if (pf.subscriptionCount === 0) {
+          rows.push({ cls: 'warn', left: isZh ? '⚠️ 未检测到已导入的机场订阅 (.yaml)' : '⚠️ No subscription (.yaml) detected yet', right: isZh ? '建议先导入第 3 个订阅' : 'Import Link #3 first' });
+        } else {
+          rows.push({ cls: 'ok', left: isZh ? `✅ 已检测到 ${pf.subscriptionCount} 份机场订阅` : `✅ Found ${pf.subscriptionCount} Clash subscription(s)`, right: pf.hasExistingScript ? (isZh ? '将自动备份 Script.js.bak' : 'Auto-backup Script.js.bak') : (isZh ? '首次写入' : 'First write') });
+        }
+
+        if (pf.profilesDirExists) {
+          const sel = document.getElementById('am-airport-group');
+          const groups = (pf.airportGroups && pf.airportGroups.length) ? pf.airportGroups : ['JMS', '🚀 节点选择', 'PROXY'];
+          sel.innerHTML = groups.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+          groupRow.style.display = 'block';
+        }
+      } catch (e) {
+        canWrite = false;
+        rows.push({ cls: 'err', left: isZh ? '❌ 无法连接本地预检服务' : '❌ Cannot reach local preflight service', right: escapeHtml(e.message) });
+      }
+
+      checksEl.innerHTML = rows.map(r => `<div class="pf-row ${r.cls}"><span>${r.left}</span><span style="color:var(--muted);font-size:11px;">${r.right}</span></div>`).join('');
+      confirmBtn.disabled = !canWrite;
+    }
+
+    async function fixClashFromModal() {
+      const btn = document.getElementById('am-fix-btn');
+      const action = btn.dataset.action || 'install';
+      const res = await fetch('/api/clash-action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const data = await res.json();
+      const resEl = document.getElementById('am-result');
+      resEl.className = 'toast show';
+      resEl.textContent = data.message || '已触发操作，请稍候重新点写入预检。';
+    }
+
+    async function confirmApplyClash() {
+      const btn = document.getElementById('am-confirm-btn');
+      const resEl = document.getElementById('am-result');
+      const port = parseInt(document.getElementById('s-port').value, 10) || 12323;
+      const proto = pendingApplyProto || ((port === 12323) ? 'http' : 'socks5');
+      const sel = document.getElementById('am-airport-group');
+      const airportGroup = (sel && sel.value) ? sel.value : 'JMS';
+      const payload = {
+        airportGroup, nodeName: '🏠 独享静态家宽',
+        server: document.getElementById('s-server').value.trim(),
+        port, username: document.getElementById('s-user').value.trim(),
+        password: document.getElementById('s-pass').value,
+        protocol: proto, tls: false, lockAntigravity: true
+      };
+      btn.disabled = true;
+      resEl.className = 'toast show';
+      resEl.textContent = '正在备份旧脚本并写入 Clash Verge Rev...';
+      try {
+        const res = await fetch('/api/apply-clash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        resEl.textContent = data.message || JSON.stringify(data);
+        const toast = document.getElementById('quick-gen-toast');
+        toast.className = 'toast show';
+        toast.textContent = data.message || '';
+        if (data.ok) {
+          closeApplyModal();
+          openPostApplyModal(payload.server);
+        }
+      } catch (e) {
+        resEl.textContent = '写入失败: ' + e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function quickAutoApplyClash(forceProto) {
+      await openApplyModal(forceProto);
+    }
+
+    let pendingClipProxy = null, lastDismissedClip = '';
+    function initClipToggle() { document.getElementById('toggle-clip-auto').checked = (localStorage.getItem('ai_env_shield_clip_auto') === '1'); }
+    function saveClipToggle() { localStorage.setItem('ai_env_shield_clip_auto', document.getElementById('toggle-clip-auto').checked ? '1' : '0'); }
+    function parseProxyString(raw) {
+      if (!raw) return null;
+      const text = raw.trim();
+      let m = text.match(/^(https?|socks5h?):\/\/([^:\s]+):([^@\s]+)@([a-zA-Z0-9.\-]+):(\d{2,5})$/i);
+      if (m) return { protocol: m[1].toLowerCase().startsWith('http') ? 'http' : 'socks5', username: m[2], password: m[3], server: m[4], port: parseInt(m[5], 10) };
+      m = text.match(/^(\d{1,3}(?:\.\d{1,3}){3}):(\d{2,5}):([^\s:]+):([^\s:]+)$/);
+      if (m) {
+        const port = parseInt(m[2], 10);
+        return { protocol: (port === 12323 || port === 80 || port === 443) ? 'http' : 'socks5', server: m[1], port, username: m[3], password: m[4] };
+      }
+      return null;
+    }
+    async function scanClipboardNow(manual) {
+      if (!manual && !document.getElementById('toggle-clip-auto').checked) return;
+      try {
+        const text = await navigator.clipboard.readText();
+        const parsed = parseProxyString(text);
+        if (!parsed) { if (manual) { const t=document.getElementById('quick-gen-toast'); t.className='toast show'; t.textContent='剪贴板未发现标准四件套格式。'; } return; }
+        if (!manual && text.trim() === lastDismissedClip) return;
+        pendingClipProxy = { ...parsed, raw: text.trim() };
+        const masked = parsed.password.length > 4 ? parsed.password.slice(0,2)+'****'+parsed.password.slice(-2) : '****';
+        document.getElementById('clip-modal-kv').innerHTML = `服务器: ${escapeHtml(parsed.server)}:${parsed.port} (${parsed.protocol.toUpperCase()})<br>用户名: ${escapeHtml(parsed.username)}<br>密　码: ${escapeHtml(masked)}`;
+        document.getElementById('clip-modal').classList.add('show');
+      } catch (_) { if (manual) showGlobalToast('未授权读取剪贴板，请手动粘贴进第 3 步输入框。'); }
+    }
+    function closeClipModal() { if (pendingClipProxy) lastDismissedClip = pendingClipProxy.raw; document.getElementById('clip-modal').classList.remove('show'); }
+    async function confirmClipFill(autoApply) {
+      if (!pendingClipProxy) return;
+      const p = pendingClipProxy;
+      document.getElementById('s-server').value = p.server;
+      document.getElementById('s-port').value = p.port;
+      document.getElementById('s-user').value = p.username;
+      document.getElementById('s-pass').value = p.password;
+      lastDismissedClip = p.raw;
+      document.getElementById('clip-modal').classList.remove('show');
+      if (autoApply) await quickAutoApplyClash(p.protocol);
+      else showGlobalToast('已自动填入第 3 步四件套。');
+    }
+
+    async function loadGuardStatus() {
+      try {
+        const res = await fetch('/api/guard'); const g = await res.json();
+        const tag = document.getElementById('guard-status-tag');
+        if (tag) { tag.textContent = g.running ? '守护运行中' : '未运行'; tag.className = 'tag ' + (g.running ? 'locked' : 'open'); }
+      } catch (_) {}
+    }
+    async function toggleGuard(action) {
+      const toast = document.getElementById('pro-kit-toast'); toast.className = 'toast show'; toast.textContent = '执行中...';
+      const res = await fetch('/api/guard', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const data = await res.json(); toast.textContent = data.message || JSON.stringify(data); loadGuardStatus();
+    }
+    async function applyProTimezone() {
+      const tzId = document.getElementById('pro-tz-select').value;
+      const toast = document.getElementById('pro-kit-toast'); toast.className = 'toast show'; toast.textContent = '锁定中...';
+      const res = await fetch('/api/timezone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tzId }) });
+      const data = await res.json(); toast.textContent = data.message || JSON.stringify(data); if (data.ok) runAudit();
+    }
+    let cachedProfiles = [];
+    async function loadProfiles() {
+      try {
+        const res = await fetch('/api/profiles'); const data = await res.json();
+        cachedProfiles = data.profiles || [];
+        const box = document.getElementById('profiles-list');
+        if (!cachedProfiles.length) { box.innerHTML = '暂无已保存情景。'; return; }
+        box.innerHTML = cachedProfiles.map(p => `
+          <div style="display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:5px 9px;">
+            <span style="color:var(--text);font-weight:600;">${escapeHtml(p.label)}</span>
+            <span style="font-family:monospace;">${escapeHtml(p.server)}:${p.port}</span>
+            <button class="btn-primary" style="padding:3px 7px;font-size:11px;" onclick="switchProfile('${escapeHtml(p.id)}')">切换</button>
+            <button class="btn-ghost" style="padding:3px 6px;font-size:11px;" onclick="deleteProfile('${escapeHtml(p.id)}')">×</button>
+          </div>
+        `).join('');
+      } catch (_) {}
+    }
+    async function saveCurrentProfile() {
+      const label = document.getElementById('pro-prof-name').value.trim();
+      const server = document.getElementById('s-server').value.trim();
+      const port = parseInt(document.getElementById('s-port').value, 10) || 12323;
+      const username = document.getElementById('s-user').value.trim();
+      const password = document.getElementById('s-pass').value;
+      const tzId = document.getElementById('pro-tz-select').value;
+      const toast = document.getElementById('pro-kit-toast'); toast.className = 'toast show';
+      if (!label || !server || !username) { toast.textContent = '请先填好情景名与第 3 步静态 IP 信息。'; return; }
+      const res = await fetch('/api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, server, port, username, password, protocol: (port === 12323 ? 'http' : 'socks5'), tzId, airportGroup: 'JMS' }) });
+      const data = await res.json(); toast.textContent = data.message || JSON.stringify(data);
+      if (data.ok) { document.getElementById('pro-prof-name').value = ''; loadProfiles(); }
+    }
+    async function switchProfile(id) {
+      const p = cachedProfiles.find(x => x.id === id); if (!p) return;
+      const toast = document.getElementById('pro-kit-toast'); toast.className = 'toast show'; toast.textContent = `正在切换到「${p.label}」...`;
+      const r1 = await fetch('/api/apply-clash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ airportGroup: p.airportGroup, nodeName: '🏠 '+p.label, server: p.server, port: p.port, username: p.username, password: p.password, protocol: p.protocol, tls: false, lockAntigravity: true }) });
+      const d1 = await r1.json(); let msg = d1.message || '';
+      if (d1.ok && p.tzId) {
+        const r2 = await fetch('/api/timezone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tzId: p.tzId }) });
+        const d2 = await r2.json(); msg += ' | ' + (d2.message || '');
+      }
+      toast.textContent = msg; runAudit();
+    }
+    async function deleteProfile(id) {
+      await fetch('/api/profiles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'delete', id }) });
+      loadProfiles();
+    }
+
+    async function probeWebRTC() {
+      const el = document.getElementById('b-webrtc');
+      const ua = navigator.userAgent;
+      const bName = ua.includes('Edg/') ? 'Microsoft Edge' : (ua.includes('Chrome/') ? 'Google Chrome' : 'Browser');
+      document.getElementById('geek-browser-tag').textContent = bName;
+      document.getElementById('b-lang').textContent = navigator.language || '--';
+      document.getElementById('b-tz').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || '--';
+      if (!window.RTCPeerConnection) { el.textContent = '已禁用（安全）'; return; }
+      const ips = new Set();
+      try {
+        const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        pc.createDataChannel('');
+        pc.onicecandidate = e => { if (!e.candidate || !e.candidate.candidate) return; const m = e.candidate.candidate.match(/(\d{1,3}(\.\d{1,3}){3})/g); if (m) m.forEach(ip => ips.add(ip)); };
+        await pc.setLocalDescription(await pc.createOffer());
+        await new Promise(r => setTimeout(r, 1100));
+        pc.close();
+      } catch (_) {}
+      const list = Array.from(ips);
+      el.textContent = list.length ? ('暴露 IP: ' + list.join(', ')) : '无 WebRTC 明文 IP 漏出（安全）';
+      el.style.color = list.length ? '#f59e0b' : '#10b981';
+    }
+
+    function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    window.addEventListener('focus', () => { scanClipboardNow(false); syncFloatGuideState(); });
+
+    const I18N = window.AI_SHIELD_I18N || {};
+    const SUPPORTED_LANGS = ['zh', 'en', 'ru', 'de', 'ja', 'ko', 'es', 'fr', 'pt', 'vi'];
+    let currentLang = 'zh';
+
+    function setLanguage(lang, manual) {
+      const code = I18N[lang] ? lang : (I18N.en ? 'en' : 'zh');
+      currentLang = code;
+      if (manual) localStorage.setItem('ai_env_shield_lang', code);
+      const sel = document.getElementById('lang-select');
+      if (sel) sel.value = code;
+      const dict = I18N[code] || {};
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k]) el.textContent = dict[k];
+      });
+      renderLocalizedCards();
+      if (window.renderVisualGuide) window.renderVisualGuide(currentLang);
+      const qBtn = document.getElementById('btn-quit-app');
+      if (qBtn) qBtn.textContent = (code === 'zh') ? '⏻ 退出程序（释放后台）' : '⏻ Exit App (Stop Server)';
+      if (manual) runAudit();
+      const adminEl = document.getElementById('badge-admin');
+      if (adminEl && typeof window._lastIsAdmin === 'boolean') {
+        const cdict = (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS[currentLang]) || (window.AI_SHIELD_CARDS && window.AI_SHIELD_CARDS.en) || {};
+        adminEl.textContent = window._lastIsAdmin ? (cdict.admin_ok || 'Admin Ready') : (cdict.admin_warn || 'Need Admin');
+      }
+    }
+
+    async function initAutoLanguage() {
+      // 支持 URL 参数无损预览各地区配置完成弹窗：?preview=CN | HK | RU | EU | SEA
+      const pv = new URLSearchParams(window.location.search).get('preview');
+      if (pv) {
+        const pvMap = {
+          CN:  { lang: 'zh',    tz: 'China Standard Time' },
+          HK:  { lang: 'zh-TW', tz: 'Taipei Standard Time' },
+          RU:  { lang: 'ru',    tz: 'Russian Standard Time' },
+          EU:  { lang: 'en',    tz: 'W. Europe Standard Time' },
+          BR:  { lang: 'pt',    tz: 'E. South America Standard Time' },
+          SEA: { lang: 'en',    tz: 'SE Asia Standard Time' }
+        };
+        const hit = pvMap[pv.toUpperCase()];
+        if (hit) {
+          window.__osTz = hit.tz;
+          setLanguage(hit.lang, false);
+          setTimeout(() => openPostApplyModal('198.51.100.10'), 250);
+          return;
+        }
+      }
+      const manual = localStorage.getItem('ai_env_shield_lang');
+      if (manual && I18N[manual]) { setLanguage(manual, false); return; }
+      let osLang = navigator.language || 'zh-CN';
+      try {
+        const res = await fetch('/api/health');
+        const h = await res.json();
+        if (h.osLang) osLang = h.osLang;
+        if (h.osTz) window.__osTz = h.osTz;
+        if (h.osTzName) window.__osTzName = h.osTzName;
+      } catch (_) {}
+      const lower = osLang.toLowerCase();
+      let matched = 'en';
+      if (lower.startsWith('zh-tw') || lower.startsWith('zh-hk') || lower.startsWith('zh-mo') || lower.includes('hant')) {
+        matched = 'zh-TW';
+      } else {
+        const prefix = lower.split(/[-_]/)[0];
+        matched = SUPPORTED_LANGS.includes(prefix) ? prefix : 'en';
+      }
+      setLanguage(matched, false);
+    }
+
+    // 桌面客户端体验加固：屏蔽 F12 / DevTools 快捷键与非输入框右键（不影响输入框复制粘贴）
+    document.addEventListener('keydown', e => {
+      const k = (e.key || '').toUpperCase();
+      if (k === 'F12' || (e.ctrlKey && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) || (e.ctrlKey && k === 'U')) {
+        e.preventDefault();
+        return false;
+      }
+    });
+    document.addEventListener('contextmenu', e => {
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'PRE') {
+        e.preventDefault();
+      }
+    });
+
+    async function quitAppCleanly() {
+      try { await fetch('/api/shutdown', { method: 'POST' }); } catch (_) {}
+      document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;width:100vw;background:#0a0d14;color:#94a3b8;font-family:sans-serif;text-align:center;"><div><h2 style="color:#10b981;margin:0 0 8px;">AI-Env-Shield 已安全退出</h2><p style="margin:0;font-size:13px;">后台服务已完全释放，可以直接关闭此窗口（你的防火墙防漏锁仍保持生效）。</p></div></div>';
+      try { window.close(); } catch (_) {}
+    }
+
+    initAutoLanguage();
+    initClipToggle();
+    loadAffiliates();
+    loadLicense();
+    loadGuardStatus();
+    loadProfiles();
+    syncFloatGuideState();
+    probeWebRTC();
+    runAudit();
+  </script>
+</body>
+</html>

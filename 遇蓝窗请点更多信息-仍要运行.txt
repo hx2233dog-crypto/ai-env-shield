@@ -1,0 +1,13 @@
+【首次打开遇到 Windows 蓝色提示窗怎么办？】
+
+因为本工具是个人免费开源软件，没有花几千元向微软购买商业代码签名证书，
+所以 Windows Defender SmartScreen 首次打开 .exe 时可能会弹出「Windows 已保护你的电脑」蓝窗。
+
+✅ 解决方法（2 选 1，完全开源可审查源码）：
+1. 在蓝窗里点左下角「更多信息」→ 点「仍要运行」即可。
+2. 或者直接双击同目录的明文批处理文件「启动工具.bat」启动，零拦截！
+
+---
+[Windows SmartScreen Blue Popup?]
+This is a 100% open-source tool without a paid Microsoft EV certificate.
+Click "More info" -> "Run anyway", or simply double-click the plain-text launcher ".bat" file.
