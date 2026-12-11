@@ -707,7 +707,7 @@ try {
       elseif ($path -eq '/api/health') {
         $culture = (Get-UICulture).Name
         $tzObj = Get-TimeZone
-        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.1'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
+        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.2'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/shutdown' -and $req.HttpMethod -eq 'POST') {
