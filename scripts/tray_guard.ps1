@@ -92,7 +92,23 @@ function Invoke-GuardCheck {
   }
 }
 
-$itemOpen.Add_Click({ Start-Process 'http://127.0.0.1:18765/' })
+$openConsole = {
+  $alive = $false
+  try {
+    $r = Invoke-WebRequest -Uri 'http://127.0.0.1:18765/api/health' -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    if ($r.StatusCode -eq 200) { $alive = $true }
+  } catch {}
+  if (-not $alive) {
+    $srv = Join-Path (Split-Path -Parent $PSScriptRoot) 'server.ps1'
+    if (Test-Path $srv) {
+      Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$srv`" -NoBrowser"
+      Start-Sleep -Milliseconds 1500
+    }
+  }
+  Start-Process 'http://127.0.0.1:18765/'
+}
+$itemOpen.Add_Click($openConsole)
+$notify.Add_DoubleClick($openConsole)
 $itemRefresh.Add_Click({ Invoke-GuardCheck -ForceRefresh $true })
 $itemExit.Add_Click({
   $timer.Stop()

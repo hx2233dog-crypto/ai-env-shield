@@ -77,7 +77,21 @@ if (-not $tunReady) {
   }
 }
 
-# 4. 自动拉起 Pro 45 秒后台托盘红绿灯看家守护（避免重复多开）
+# 4. 静默拉起本地控制台后台服务（127.0.0.1:18765，不弹浏览器，方便随时从托盘秒开控制台）
+$srvScript = Join-Path $Root 'server.ps1'
+if (Test-Path $srvScript) {
+  $srvRunning = $false
+  try {
+    $r = Invoke-WebRequest -Uri 'http://127.0.0.1:18765/api/health' -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+    if ($r.StatusCode -eq 200) { $srvRunning = $true }
+  } catch {}
+  if (-not $srvRunning) {
+    Write-BootLog 'Launching AI-Env-Shield silent backend server (-NoBrowser)...'
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$srvScript`" -NoBrowser"
+  }
+}
+
+# 5. 自动拉起 Pro 45 秒后台托盘红绿灯看家守护（避免重复多开）
 $guardScript = Join-Path $PSScriptRoot 'tray_guard.ps1'
 if (Test-Path $guardScript) {
   $guardRunning = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
