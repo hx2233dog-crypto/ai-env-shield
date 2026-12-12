@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI-Env-Shield v3.8.4 · AI 防封傻瓜工具</title>
+  <title>AI-Env-Shield v3.9.0 · AI 防封傻瓜工具</title>
   <style>
     :root {
       --bg: #0a0d14;
@@ -241,7 +241,7 @@
     <div class="brand">
       <div class="logo">S</div>
       <div>
-        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.4</span></h1>
+        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.9.0</span></h1>
         <p data-i18n="subtitle">防封零泄漏桌面守护舱</p>
       </div>
     </div>
@@ -310,6 +310,13 @@
     </div>
 
     <div class="content">
+      <div id="update-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;background:rgba(37,99,235,0.16);border:1px solid rgba(59,130,246,0.5);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#dbeafe;">
+        <span id="update-banner-text">🆕 发现新版本！</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a id="update-banner-link" href="https://github.com/hx2233dog-crypto/ai-env-shield/releases/latest" target="_blank" rel="noopener" class="btn-link btn-primary" style="padding:5px 10px;font-size:11px;">前往 GitHub 更新 ↗</a>
+          <button class="btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="document.getElementById('update-banner').style.display='none'">✕</button>
+        </div>
+      </div>
       <div class="toast" id="global-toast" style="margin-top:0;margin-bottom:12px;"></div>
 
       <div class="privacy-bar">
@@ -1231,6 +1238,14 @@
         if (!pf.installed) {
           canWrite = false;
           rows.push({ cls: 'err', left: isZh ? '❌ 未检测到 Clash Verge Rev（小猫咪）' : '❌ Clash Verge Rev not found', right: isZh ? '需先安装' : 'Install first' });
+          if (pf.otherClients && pf.otherClients.length > 0) {
+            const names = escapeHtml(pf.otherClients.join(' / '));
+            rows.push({
+              cls: 'warn',
+              left: isZh ? `⚠️ 检测到你正在用 ${names}：本工具自动写入专为 Clash Verge Rev 优化` : `⚠️ Detected ${names}: Auto-write is built for Clash Verge Rev`,
+              right: isZh ? '可点下方一键装猫，或退回点「只复制代码」' : 'Install Clash below or use Copy Script'
+            });
+          }
           fixBtn.style.display = 'inline-flex';
           fixBtn.textContent = isZh ? '⬇️ 一键本机安装小猫咪' : '⬇️ 1-Click Install Clash';
           fixBtn.dataset.action = 'install';
@@ -1556,6 +1571,28 @@
     initAutoLanguage();
     initClipToggle();
     loadAffiliates();
+    async function checkAppUpdate() {
+      try {
+        const res = await fetch('/api/check-update');
+        const u = await res.json();
+        if (u && u.hasUpdate && u.latest) {
+          const bar = document.getElementById('update-banner');
+          const txt = document.getElementById('update-banner-text');
+          const lnk = document.getElementById('update-banner-link');
+          if (bar && txt && lnk) {
+            txt.textContent = (currentLang === 'zh')
+              ? `🆕 发现新版本 v${u.latest}（当前 v${u.current}），包含最新防封规则与体验优化！`
+              : (currentLang === 'zh-TW'
+                ? `🆕 發現新版本 v${u.latest}（目前 v${u.current}），建議前往更新！`
+                : `🆕 New release v${u.latest} available (current v${u.current})!`);
+            lnk.href = u.releaseUrl || 'https://github.com/hx2233dog-crypto/ai-env-shield/releases/latest';
+            lnk.textContent = (currentLang === 'zh' || currentLang === 'zh-TW') ? '前往 GitHub 免费更新 ↗' : 'Update on GitHub ↗';
+            bar.style.display = 'flex';
+          }
+        }
+      } catch (_) {}
+    }
+
     loadLicense();
     loadGuardStatus();
     loadAutoStartStatus();
@@ -1563,6 +1600,7 @@
     syncFloatGuideState();
     probeWebRTC();
     runAudit();
+    setTimeout(checkAppUpdate, 2500);
   </script>
 </body>
 </html>

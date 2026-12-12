@@ -1,0 +1,17 @@
+【遇到 Windows 蓝窗 / 360 / 火绒 / 电脑管家拦截怎么办？】
+
+为什么会弹提示？
+1. 本工具是个人免费 MIT 开源软件（Plainwork Lab），没有花几千元向微软购买商业 EV 代码签名证书，所以 Windows SmartScreen 首次打开 .exe 时会弹蓝窗。
+2. 本工具的核心防封功能需要调用 Windows 防火墙（断网防漏锁）、写入 Chrome/Edge 官方防漏策略、以及 Pro 开机自启任务，部分杀毒软件（如 360、电脑管家）会对这类系统保护动作进行常规弹窗提示。
+
+✅ 100% 透明自证 & 解决方法（2 选 1）：
+1. 【推荐】直接双击同目录的明文批处理文件「启动工具-遇蓝窗点这个.bat」（右键「编辑」可看到只有 1 行透明代码，完全零黑盒）。
+2. 若双击「AI-Env-Shield.exe」遇到蓝窗，点左下角「更多信息」→「仍要运行」；若 360/火绒提示放行，选择「允许本次/加入信任区」即可。
+3. 你也可以随时核对同发布页的 SHA256SUMS.txt 校验值，或直接去官方 GitHub 审查全部源码：
+   https://github.com/hx2233dog-crypto/ai-env-shield
+
+---
+[Windows SmartScreen or Antivirus Prompt?]
+This is a 100% MIT open-source tool without a paid EV certificate.
+Double-click the plain-text 1-line launcher "启动工具-遇蓝窗点这个.bat", or click "More info -> Run anyway" on SmartScreen.
+Full auditable source: https://github.com/hx2233dog-crypto/ai-env-shield

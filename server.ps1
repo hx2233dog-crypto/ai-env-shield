@@ -707,7 +707,7 @@ try {
       elseif ($path -eq '/api/health') {
         $culture = (Get-UICulture).Name
         $tzObj = Get-TimeZone
-        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.4'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
+        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.9.0'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/shutdown' -and $req.HttpMethod -eq 'POST') {
@@ -802,6 +802,16 @@ try {
         if ($exe -and -not $running) { $issues.Add('not_running') }
         if (-not $dirExists) { $issues.Add('no_profile_dir') }
         elseif ($subFiles.Count -eq 0) { $issues.Add('no_subscription') }
+        $otherClients = New-Object System.Collections.Generic.List[string]
+        foreach ($oc in @(
+          @{ proc='v2rayN'; label='v2rayN' },
+          @{ proc='Clash for Windows'; label='Clash for Windows' },
+          @{ proc='clash-nyanpasu'; label='Clash Nyanpasu' },
+          @{ proc='nekoray'; label='NekoRay' },
+          @{ proc='FlClash'; label='FlClash' }
+        )) {
+          if (@(Get-Process -Name $oc.proc -ErrorAction SilentlyContinue).Count -gt 0) { $otherClients.Add($oc.label) }
+        }
         $out = [pscustomobject]@{
           ok                = $true
           installed         = ($exe -ne '')
@@ -813,8 +823,29 @@ try {
           hasExistingScript = $hasExistingScript
           airportGroups     = @($groups)
           defaultGroup      = if ($groups.Count -gt 0) { $groups[0] } else { 'JMS' }
+          otherClients      = @($otherClients)
           issues            = @($issues)
         } | ConvertTo-Json -Depth 4
+        Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
+      }
+      elseif ($path -eq '/api/check-update' -and $req.HttpMethod -eq 'GET') {
+        $curVer = '3.9.0'
+        $latestVer = $curVer
+        $hasUpdate = $false
+        $relUrl = 'https://github.com/hx2233dog-crypto/ai-env-shield/releases/latest'
+        try {
+          $hdrs = @{ 'User-Agent' = 'AI-Env-Shield-Updater'; 'Accept' = 'application/vnd.github+json' }
+          $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/hx2233dog-crypto/ai-env-shield/releases/latest' -Headers $hdrs -TimeoutSec 4 -ErrorAction Stop
+          if ($rel -and $rel.tag_name) {
+            $tag = ([string]$rel.tag_name).Trim().TrimStart('v','V')
+            if ($tag -match '^\d+\.\d+\.\d+$') {
+              $latestVer = $tag
+              if ([version]$latestVer -gt [version]$curVer) { $hasUpdate = $true }
+            }
+            if ($rel.html_url) { $relUrl = [string]$rel.html_url }
+          }
+        } catch {}
+        $out = [pscustomobject]@{ ok=$true; current=$curVer; latest=$latestVer; hasUpdate=$hasUpdate; releaseUrl=$relUrl } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/floating-guide' -and $req.HttpMethod -eq 'GET') {

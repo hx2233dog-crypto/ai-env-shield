@@ -1,4 +1,4 @@
-# AI-Env-Shield v3.8.3 · Zero-Leak AI Desktop Guard
+# AI-Env-Shield v3.9.0 · Zero-Leak AI Desktop Guard
 
 > **By Plainwork Lab** · [Official GitHub](https://github.com/hx2233dog-crypto/ai-env-shield) · [国内 Pro 授权 (面包多)](https://mbd.pub/o/bread/YZaXlJdubA==) · [Gumroad (Global Pro)](https://8666945880035.gumroad.com/l/pro) · [爱发电主页](https://afdian.com/a/plainwork)  
 > Pure Local Windows Desktop Utility (Zero Telemetry, 100% Auditable MIT Open-Source)
@@ -9,7 +9,8 @@ AI-Env-Shield 是一款专为 **Claude Desktop / Code、Google Antigravity、Gem
 
 ## 核心特性 / Key Features
 
-- **独立桌面守护舱 (`AI-Env-Shield.exe`)**：原生带盾牌图标与版本信息，零外部运行库依赖（无需安装 Python/Node），双击自动提权启动；左下角支持一键「⏻ 退出程序」彻底释放后台。
+- **独立桌面守护舱 (`AI-Env-Shield.exe`)**：原生带盾牌图标与版本信息，零外部运行库依赖（无需安装 Python/Node），双击自动提权启动；内置轻量 GitHub 新版本检测提醒；若遇 SmartScreen 蓝窗或 360/火绒拦截，可直接双击透明 1 行明文批处理 `启动工具-遇蓝窗点这个.bat` 零黑盒运行，并支持核对 `SHA256SUMS.txt`。
+- **智能兼容提示**：自动写入专为 **Clash Verge Rev** 优化；若检测到本机正在运行 `v2rayN`、`Clash for Windows` 等其他客户端，会自动给出清晰指引（可一键安装 Clash Verge Rev，或使用「只复制分流脚本」手动参考）。
 - **11 国语言纯大白话界面**：自动适配 Windows 系统语言，支持 `简体中文 / 繁體中文 (港澳台) / English / Русский / Deutsch / 日本語 / 한국어 / Español / Français / Português / Tiếng Việt` 实时切换。
 - **免费一键连猫 ＋ 写入 Clash 预检弹窗**：Step 1 支持粘贴订阅链接直接唤醒 `clash://` 一键导入；自动检测本机 Clash Verge Rev 状态与真实机场策略组，自动备份旧 `Script.js.bak`，写入后按系统时区给出专属地区避坑指引与免费单次时区对齐。
 - **零碍事四层无感分流**：
