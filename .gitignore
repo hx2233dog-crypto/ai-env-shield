@@ -21,3 +21,5 @@ ai-env-shield/
 
 tools/afdian_*keys.txt
 tools/mbd_*keys.txt
+
+config/*.log

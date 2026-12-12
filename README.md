@@ -1,4 +1,4 @@
-# AI-Env-Shield v3.8.2 · Zero-Leak AI Desktop Guard
+# AI-Env-Shield v3.8.3 · Zero-Leak AI Desktop Guard
 
 > **By Plainwork Lab** · [Official GitHub](https://github.com/hx2233dog-crypto/ai-env-shield) · [国内 Pro 授权 (面包多)](https://mbd.pub/o/bread/YZaXlJdubA==) · [Gumroad (Global Pro)](https://8666945880035.gumroad.com/l/pro) · [爱发电主页](https://afdian.com/a/plainwork)  
 > Pure Local Windows Desktop Utility (Zero Telemetry, 100% Auditable MIT Open-Source)
@@ -20,6 +20,7 @@ AI-Env-Shield 是一款专为 **Claude Desktop / Code、Google Antigravity、Gem
 - **7 步高清脱敏三语图文教程（简 / 繁 / 英）＋ 置顶悬浮对照窗**：含港澳台 / 俄 / 欧 / 拉美 / 东南亚地区避坑与订阅指引。
 - **Pro 永久版懒人工具箱（支持离线 RSA 公钥验签 & Gumroad 官方自动发码）**：
   - 右下角红绿灯常驻守护（45 秒巡检 TUN 断线、游戏加速器抢网卡报警、Claude MSIX 新版更新自动补锁）
+  - 开机全自动拉起全家桶（开机静默自动拉起小猫咪 TUN ＋ 托盘看家，自带防重启断网死锁兜底）
   - 一键自动匹配并永久锁定全球时区（防止 Windows 重启/换网自动跳回原时区）
   - 多账号情景一键秒切（同步切换 Clash IP + 系统时区）
 

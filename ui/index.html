@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI-Env-Shield v3.8.2 · AI 防封傻瓜工具</title>
+  <title>AI-Env-Shield v3.8.3 · AI 防封傻瓜工具</title>
   <style>
     :root {
       --bg: #0a0d14;
@@ -241,7 +241,7 @@
     <div class="brand">
       <div class="logo">S</div>
       <div>
-        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.2</span></h1>
+        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.8.3</span></h1>
         <p data-i18n="subtitle">防封零泄漏桌面守护舱</p>
       </div>
     </div>
@@ -422,6 +422,20 @@
                   <option value="China Standard Time">恢复中国北京 (UTC+8)</option>
                 </select>
                 <button class="btn-primary" onclick="applyProTimezone()" data-i18n="btn_tz_lock">锁定</button>
+              </div>
+            </div>
+
+            <div class="provider-card">
+              <div>
+                <div class="provider-head">
+                  <span class="provider-name" id="autostart-title">🚀 开机全自动拉起（防重启断网）</span>
+                  <span class="tag open" id="autostart-status-tag">未开启</span>
+                </div>
+                <p class="provider-desc" style="margin-top:6px;" id="autostart-desc">开机登录自动静默拉起小猫咪（TUN）＋ 红绿灯看家守护，彻底杜绝重启电脑忘开猫导致断网；异常自动解除死代理兜底。</p>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn-green" style="flex:1;" onclick="toggleAutoStart('enable')" id="btn-autostart-on">开启开机自启</button>
+                <button class="btn-ghost" onclick="toggleAutoStart('disable')" id="btn-autostart-off">关闭</button>
               </div>
             </div>
           </div>
@@ -894,6 +908,29 @@
       ` : '';
       document.getElementById('airport-grid').innerHTML = step1Html + clashCard;
       updateClashButtonText();
+      const asTitle = document.getElementById('autostart-title');
+      const asDesc = document.getElementById('autostart-desc');
+      const asOn = document.getElementById('btn-autostart-on');
+      const asOff = document.getElementById('btn-autostart-off');
+      if (asTitle) {
+        if (currentLang === 'zh') {
+          asTitle.textContent = '🚀 开机全自动拉起（防重启断网）';
+          asDesc.textContent = '开机登录自动静默拉起小猫咪（TUN）＋ 红绿灯看家守护，彻底杜绝重启电脑忘开猫导致断网；异常自动解除死代理兜底。';
+          asOn.textContent = '开启开机自启'; asOff.textContent = '关闭';
+        } else if (currentLang === 'zh-TW') {
+          asTitle.textContent = '🚀 開機全自動拉起（防重啟斷網）';
+          asDesc.textContent = '開機登入自動靜默拉起小貓咪（TUN）＋ 紅綠燈看家守護，徹底杜絕重啟電腦忘開貓導致斷網；異常自動解除死代理兜底。';
+          asOn.textContent = '開啟開機自啟'; asOff.textContent = '關閉';
+        } else if (currentLang === 'ru') {
+          asTitle.textContent = '🚀 Автозапуск при старте ПК (защита от обрыва сети)';
+          asDesc.textContent = 'Тихий автозапуск Clash (TUN) + фоновой защиты при входе в Windows, чтобы после перезагрузки не пропадал интернет.';
+          asOn.textContent = 'Включить автозапуск'; asOff.textContent = 'Выкл';
+        } else {
+          asTitle.textContent = '🚀 Auto-Boot All Services (Anti-Reboot Lockout)';
+          asDesc.textContent = 'Silently launches Clash Verge Rev (TUN) + Tray Guard on Windows logon so rebooting never leaves your PC offline; auto-clears stale proxy on failure.';
+          asOn.textContent = 'Enable Auto-Boot'; asOff.textContent = 'Disable';
+        }
+      }
       const subTitleEl = document.getElementById('sub-import-title');
       const subInputEl = document.getElementById('sub-url-input');
       const subPasteEl = document.getElementById('btn-paste-sub');
@@ -1322,6 +1359,22 @@
       else showGlobalToast('已自动填入第 3 步四件套。');
     }
 
+    async function loadAutoStartStatus() {
+      try {
+        const res = await fetch('/api/autostart'); const a = await res.json();
+        const tag = document.getElementById('autostart-status-tag');
+        if (tag) {
+          tag.textContent = a.enabled ? (currentLang === 'zh' ? '已开启自启' : (currentLang === 'zh-TW' ? '已開啟自啟' : 'Auto-Boot ON')) : (currentLang === 'zh' ? '未开启' : (currentLang === 'zh-TW' ? '未開啟' : 'OFF'));
+          tag.className = 'tag ' + (a.enabled ? 'locked' : 'open');
+        }
+      } catch (_) {}
+    }
+    async function toggleAutoStart(action) {
+      const toast = document.getElementById('pro-kit-toast'); toast.className = 'toast show';
+      toast.textContent = currentLang === 'zh' ? '正在配置开机自启计划任务与 Clash 自启...' : 'Configuring auto-boot task & Clash auto-launch...';
+      const res = await fetch('/api/autostart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      const data = await res.json(); toast.textContent = data.message || JSON.stringify(data); loadAutoStartStatus();
+    }
     async function loadGuardStatus() {
       try {
         const res = await fetch('/api/guard'); const g = await res.json();
@@ -1505,6 +1558,7 @@
     loadAffiliates();
     loadLicense();
     loadGuardStatus();
+    loadAutoStartStatus();
     loadProfiles();
     syncFloatGuideState();
     probeWebRTC();

@@ -707,7 +707,7 @@ try {
       elseif ($path -eq '/api/health') {
         $culture = (Get-UICulture).Name
         $tzObj = Get-TimeZone
-        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.2'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
+        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.8.3'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/shutdown' -and $req.HttpMethod -eq 'POST') {
@@ -902,6 +902,78 @@ try {
             [System.IO.File]::WriteAllText($ProfilesFile, ($newArr | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
             $ok = [pscustomobject]@{ ok=$true; profile=$item; message="已保存情景「$($item.label)」！" } | ConvertTo-Json -Depth 4
             Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $ok
+          }
+        }
+      }
+      elseif ($path -eq '/api/autostart' -and $req.HttpMethod -eq 'GET') {
+        $taskExists = $false
+        try {
+          $t = Get-ScheduledTask -TaskName 'AIEnvShield_AutoBoot' -ErrorAction Stop
+          if ($t -and $t.State -ne 'Disabled') { $taskExists = $true }
+        } catch {}
+        $vergeYaml = Join-Path $env:APPDATA 'io.github.clash-verge-rev.clash-verge-rev\verge.yaml'
+        $clashAuto = $false
+        if (Test-Path $vergeYaml) {
+          $rawY = Get-Content $vergeYaml -Raw -Encoding UTF8
+          if ($rawY -match '(?m)^enable_auto_launch:\s*true\b') { $clashAuto = $true }
+        }
+        $out = [pscustomobject]@{ ok=$true; enabled=$taskExists; clashAutoLaunch=$clashAuto } | ConvertTo-Json -Depth 2
+        Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
+      }
+      elseif ($path -eq '/api/autostart' -and $req.HttpMethod -eq 'POST') {
+        $lic = Get-LicenseStatus
+        if (-not $lic.activated) {
+          Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body '{"ok":false,"needPro":true,"message":"「开机全自动拉起小猫咪与守护（防重启断网）」为 Pro 永久版功能，请先激活 Pro 码。"}'
+        } else {
+          $reader = New-Object System.IO.StreamReader($req.InputStream, [System.Text.Encoding]::UTF8)
+          $body = ($reader.ReadToEnd()) | ConvertFrom-Json
+          $bootScript = Join-Path $PSScriptRoot 'scripts\boot_startup.ps1'
+          $vergeYaml = Join-Path $env:APPDATA 'io.github.clash-verge-rev.clash-verge-rev\verge.yaml'
+          if ($body.action -eq 'disable') {
+            try { Unregister-ScheduledTask -TaskName 'AIEnvShield_AutoBoot' -Confirm:$false -ErrorAction SilentlyContinue } catch {}
+            if (Test-Path $vergeYaml) {
+              try {
+                $rawY = Get-Content $vergeYaml -Raw -Encoding UTF8
+                $rawY = [regex]::Replace($rawY, '(?m)^enable_auto_launch:\s*\w+', 'enable_auto_launch: false')
+                Set-Content -Path $vergeYaml -Value $rawY -Encoding UTF8
+              } catch {}
+            }
+            Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body '{"ok":true,"enabled":false,"clashAutoLaunch":false,"message":"已关闭开机全自动拉起守护。"}'
+          } else {
+            try {
+              # 1. 注册最高权限登录计划任务（零黑窗隐藏拉起小猫咪 + TUN 检查 + 防断网兜底 + 托盘红绿灯看家）
+              $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$bootScript`""
+              $trg = New-ScheduledTaskTrigger -AtLogOn
+              $pri = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
+              $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+              Register-ScheduledTask -TaskName 'AIEnvShield_AutoBoot' -Action $act -Trigger $trg -Principal $pri -Settings $set -Force | Out-Null
+
+              # 2. 同步把 Clash Verge Rev 的 verge.yaml 开启开机自启 + TUN + 静默进托盘（改前先备份）
+              $clashAuto = $false
+              if (Test-Path $vergeYaml) {
+                Copy-Item $vergeYaml "$vergeYaml.bak" -Force -ErrorAction SilentlyContinue
+                $rawY = Get-Content $vergeYaml -Raw -Encoding UTF8
+                if ($rawY -match '(?m)^enable_auto_launch:') {
+                  $rawY = [regex]::Replace($rawY, '(?m)^enable_auto_launch:\s*\w+', 'enable_auto_launch: true')
+                } else { $rawY += "`nenable_auto_launch: true`n" }
+                if ($rawY -match '(?m)^enable_tun_mode:') {
+                  $rawY = [regex]::Replace($rawY, '(?m)^enable_tun_mode:\s*\w+', 'enable_tun_mode: true')
+                }
+                if ($rawY -match '(?m)^enable_silent_start:') {
+                  $rawY = [regex]::Replace($rawY, '(?m)^enable_silent_start:\s*\w+', 'enable_silent_start: true')
+                }
+                Set-Content -Path $vergeYaml -Value $rawY -Encoding UTF8
+                $clashAuto = $true
+              }
+              $okObj = [pscustomobject]@{
+                ok=$true; enabled=$true; clashAutoLaunch=$clashAuto
+                message='✅ 已开启 Pro 开机全自动拉起！重启电脑后将自动静默拉起小猫咪（TUN）＋ 托盘红绿灯看家，并带防断网死锁兜底！'
+              } | ConvertTo-Json -Depth 2
+              Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $okObj
+            } catch {
+              $errObj = [pscustomobject]@{ ok=$false; message="注册开机自启失败（请确认以管理员权限运行）：$($_.Exception.Message)" } | ConvertTo-Json -Depth 2
+              Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $errObj
+            }
           }
         }
       }
