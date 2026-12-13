@@ -7,12 +7,12 @@ using System.Security.Principal;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("AI-Env-Shield")]
-[assembly: AssemblyDescription("Zero-Leak AI Desktop Guard & Clash Chain Helper")]
+[assembly: AssemblyDescription("Local AI Proxy Guard & Clash Chain Helper")]
 [assembly: AssemblyCompany("Plainwork Lab")]
 [assembly: AssemblyProduct("AI-Env-Shield")]
 [assembly: AssemblyCopyright("Copyright © 2026 Plainwork Lab · https://github.com/hx2233dog-crypto/ai-env-shield")]
-[assembly: AssemblyVersion("3.9.1.0")]
-[assembly: AssemblyFileVersion("3.9.1.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
 
 namespace AIEnvShield
 {

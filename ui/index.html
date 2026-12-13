@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI-Env-Shield v3.9.1 · AI 防封傻瓜工具</title>
+  <title>AI-Env-Shield v4.0.0 · AI 环境防漏与配置助手</title>
   <style>
     :root {
       --bg: #0a0d14;
@@ -241,8 +241,8 @@
     <div class="brand">
       <div class="logo">S</div>
       <div>
-        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v3.9.1</span></h1>
-        <p data-i18n="subtitle">防封零泄漏桌面守护舱</p>
+        <h1>AI-Env-Shield <span style="font-size:11px;color:var(--muted);">v4.0.0</span></h1>
+        <p data-i18n="subtitle">AI 代理防漏与环境配置助手</p>
       </div>
     </div>
 
@@ -320,7 +320,7 @@
       <div class="toast" id="global-toast" style="margin-top:0;margin-bottom:12px;"></div>
 
       <div class="privacy-bar">
-        <span data-i18n="privacy_bar">🔒 纯本地离线运行：本软件绝不联网上传任何账密、IP 或本地隐私（仅体检时本机查询出口归属）。</span>
+        <span data-i18n="privacy_bar">🔒 零遥测・不上传账密：配置与密码仅存本机；仅体检(HTTPS IP)、GitHub 版本检查与可选 Gumroad 激活发起只读/验真请求。</span>
         <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:#d1fae5;cursor:pointer;white-space:nowrap;">
           <input type="checkbox" id="toggle-clip-auto" onchange="saveClipToggle()" /> <span data-i18n="clip_toggle">切回窗口自动识别剪贴板 IP 四件套</span>
         </label>
@@ -612,6 +612,21 @@
   <script src="/i18n.js"></script>
   <script src="/guide.js"></script>
   <script>
+    // 自动为所有本机 POST 写操作注入会话级 CSRF Token（防跨站请求伪造）
+    (function () {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        const opts = init ? Object.assign({}, init) : {};
+        const method = (opts.method || 'GET').toUpperCase();
+        if (method === 'POST' && window.__SHIELD_TOKEN__) {
+          const hdrs = new Headers(opts.headers || {});
+          if (!hdrs.has('X-Shield-Token')) hdrs.set('X-Shield-Token', window.__SHIELD_TOKEN__);
+          opts.headers = hdrs;
+        }
+        return origFetch(input, opts);
+      };
+    })();
+
     function showPane(id) {
       document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -719,7 +734,11 @@
           accelBar.innerHTML = '⚠️ <b>游戏加速器冲突警告</b>：使用 UU / 雷神 / 迅游等加速器时，<b>必须选择「纯进程模式」</b>，严禁开路由/虚拟网卡模式与 Clash TUN 抢网卡；不确定请先关闭 Claude 与 Chrome。';
         }
 
-        document.getElementById('check-list').innerHTML = (data.checks || []).map(c => `
+        const blockerHtml = (data.blockers && data.blockers.length)
+          ? `<div class="check-item fail" style="margin-bottom:4px;"><div class="check-head"><span class="check-title">⛔ 安全门禁未放行 SAFE（共 ${data.blockers.length} 项阻塞）</span><span class="check-pts">HARD GATE</span></div><div class="check-adv">${data.blockers.map(b => '• ' + escapeHtml(b)).join('<br/>')}</div></div>`
+          : '';
+
+        document.getElementById('check-list').innerHTML = blockerHtml + (data.checks || []).map(c => `
           <div class="check-item ${c.status}">
             <div class="check-head">
               <span class="check-title">${escapeHtml(c.title)}</span>

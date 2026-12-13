@@ -1,9 +1,9 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  AI-Env-Shield Kill Switch 执行器（支持 preview / enable / disable）。
-  纯 Windows 原生防火墙规则，仅拦截目标程序在【物理网卡】上的直连出站，
-  放行 Clash/Mihomo TUN 虚拟网卡与 127.0.0.1 本地回环。
+  AI-Env-Shield v4.0.0 Kill Switch 执行器（支持 preview / enable / disable）。
+  - 蓝绿原子切换：先创建并校验新批次防火墙规则，确认完整后再删除旧批次，消除保护空窗；中途失败自动回滚。
+  - 原始环境快照：首次启用前备份 Chrome/Edge 策略与 tzautoupdate 原始值至 config\env_snapshot.json，关闭时按快照精确还原。
 #>
 param(
   [ValidateSet('preview','enable','disable')]
@@ -12,12 +12,51 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$RulePrefix = 'AIEnvShield_KillSwitch_'
+$RulePrefix   = 'AIEnvShield_KillSwitch_'
+$RootDir      = Split-Path -Parent $PSScriptRoot
+$SnapshotFile = Join-Path $RootDir 'config\env_snapshot.json'
 
 function Test-IsAdmin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
   $p  = New-Object Security.Principal.WindowsPrincipal($id)
   return $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Get-RegValueState([string]$Path, [string]$Name) {
+  if (-not (Test-Path $Path)) {
+    return [pscustomobject]@{ pathExists=$false; exists=$false; value=$null }
+  }
+  try {
+    $item = Get-ItemProperty -Path $Path -Name $Name -ErrorAction Stop
+    return [pscustomobject]@{ pathExists=$true; exists=$true; value=$item.$Name }
+  } catch {
+    return [pscustomobject]@{ pathExists=$true; exists=$false; value=$null }
+  }
+}
+
+function Save-OriginalSnapshotIfMissing {
+  if (Test-Path $SnapshotFile) { return }
+  New-Item -ItemType Directory -Path (Split-Path -Parent $SnapshotFile) -Force | Out-Null
+  $snap = [pscustomobject]@{
+    capturedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+    chromeDoH  = Get-RegValueState 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'DnsOverHttpsMode'
+    chromeRtc  = Get-RegValueState 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'WebRtcIPHandling'
+    edgeDoH    = Get-RegValueState 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DnsOverHttpsMode'
+    edgeRtc    = Get-RegValueState 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'WebRtcIPHandling'
+    tzAuto     = Get-RegValueState 'HKLM:\SYSTEM\CurrentControlSet\Services\tzautoupdate' 'Start'
+  }
+  Set-Content -Path $SnapshotFile -Value ($snap | ConvertTo-Json -Depth 4) -Encoding UTF8
+}
+
+function Restore-RegValue([string]$Path, [string]$Name, $State, [string]$PropType = 'String') {
+  if ($State -and $State.exists) {
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    New-ItemProperty -Path $Path -Name $Name -Value $State.value -PropertyType $PropType -Force | Out-Null
+  } else {
+    if (Test-Path $Path) {
+      Remove-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+    }
+  }
 }
 
 function Get-DiscoveredClients {
@@ -74,7 +113,6 @@ function Get-DiscoveredClients {
     }
   }
 
-  # 按路径去重
   $seen = @{}
   $unique = New-Object System.Collections.Generic.List[object]
   foreach ($it in $items) {
@@ -114,25 +152,43 @@ if (-not (Test-IsAdmin)) {
 }
 
 if ($Action -eq 'disable') {
-  $old = @(Get-NetFirewallRule -DisplayName "$RulePrefix*" -ErrorAction SilentlyContinue)
+  $old  = @(Get-NetFirewallRule -DisplayName "$RulePrefix*" -ErrorAction SilentlyContinue)
   $old2 = @(Get-NetFirewallRule -DisplayName 'Baixiao_KillSwitch_*' -ErrorAction SilentlyContinue)
-  $all = @($old + $old2)
+  $all  = @($old + $old2)
   if ($all.Count -gt 0) { $all | Remove-NetFirewallRule }
 
-  # 同步移除 Chrome & Edge 防泄漏策略并恢复 Windows 自动时区服务可用
-  foreach ($bp in @('HKLM:\SOFTWARE\Policies\Google\Chrome', 'HKLM:\SOFTWARE\Policies\Microsoft\Edge')) {
-    if (Test-Path $bp) {
-      Remove-ItemProperty -Path $bp -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
-      Remove-ItemProperty -Path $bp -Name 'WebRtcIPHandling' -ErrorAction SilentlyContinue
-    }
+  # 严格按原始快照恢复 Chrome / Edge 策略与 tzautoupdate（不误删用户原有配置）
+  $restoredFromSnap = $false
+  if (Test-Path $SnapshotFile) {
+    try {
+      $snap = Get-Content $SnapshotFile -Raw -Encoding UTF8 | ConvertFrom-Json
+      Restore-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'DnsOverHttpsMode' $snap.chromeDoH 'String'
+      Restore-RegValue 'HKLM:\SOFTWARE\Policies\Google\Chrome' 'WebRtcIPHandling' $snap.chromeRtc 'String'
+      Restore-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'DnsOverHttpsMode' $snap.edgeDoH 'String'
+      Restore-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' 'WebRtcIPHandling' $snap.edgeRtc 'String'
+      if ($snap.tzAuto -and $snap.tzAuto.exists) {
+        Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\tzautoupdate' -Name 'Start' -Value ([int]$snap.tzAuto.value) -ErrorAction SilentlyContinue
+      }
+      Remove-Item $SnapshotFile -Force -ErrorAction SilentlyContinue
+      $restoredFromSnap = $true
+    } catch {}
   }
-  Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\tzautoupdate' -Name 'Start' -Value 3 -ErrorAction SilentlyContinue
+  if (-not $restoredFromSnap) {
+    foreach ($bp in @('HKLM:\SOFTWARE\Policies\Google\Chrome', 'HKLM:\SOFTWARE\Policies\Microsoft\Edge')) {
+      if (Test-Path $bp) {
+        Remove-ItemProperty -Path $bp -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue
+        Remove-ItemProperty -Path $bp -Name 'WebRtcIPHandling' -ErrorAction SilentlyContinue
+      }
+    }
+    Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\tzautoupdate' -Name 'Start' -Value 3 -ErrorAction SilentlyContinue
+  }
 
   [pscustomobject]@{
-    ok      = $true
-    action  = 'disable'
-    removed = $all.Count
-    message = "已清除 $($all.Count) 条防漏锁规则并还原 Chrome 策略，所有程序已恢复物理网卡直连。"
+    ok               = $true
+    action           = 'disable'
+    removed          = $all.Count
+    restoredSnapshot = $restoredFromSnap
+    message          = "已清除 $($all.Count) 条防漏锁规则，并$(if($restoredFromSnap){'按原始环境快照精确还原'}else{'清理还原'})浏览器策略与时区服务。"
   } | ConvertTo-Json -Depth 4
   exit 0
 }
@@ -141,39 +197,66 @@ if ($Action -eq 'enable') {
   if ($physAdapters.Count -eq 0) { throw '未检测到物理网卡。' }
   if ($clients.Count -eq 0) { throw '未扫描到勾选的任何目标程序。' }
 
-  Get-NetFirewallRule -DisplayName "$RulePrefix*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-  $idx = 0
-  foreach ($c in $clients) {
-    $idx++
-    $leaf = Split-Path $c.path -Leaf
-    $ruleName = "${RulePrefix}${idx}_${leaf}"
-    New-NetFirewallRule `
-      -DisplayName $ruleName `
-      -Direction Outbound `
-      -Action Block `
-      -Program $c.path `
-      -InterfaceAlias $physAdapters `
-      -Profile Any `
-      -Enabled True `
-      -Description "AI-Env-Shield Kill Switch: block direct physical NIC traffic for $leaf" | Out-Null
+  # 1. 首次启用前保存原始环境快照（防止覆盖用户原有浏览器/系统策略）
+  Save-OriginalSnapshotIfMissing
+
+  # 2. 蓝绿原子切换：先创建并校验新批次全部防火墙规则，成功后再移除旧批次（零保护空窗；中途异常自动回滚新批次）
+  $batchId   = (Get-Date).ToString('yyyyMMddHHmmss')
+  $newPrefix = "${RulePrefix}b${batchId}_"
+  $oldRules  = @(Get-NetFirewallRule -DisplayName "$RulePrefix*" -ErrorAction SilentlyContinue)
+  $createdNames = New-Object System.Collections.Generic.List[string]
+
+  try {
+    $idx = 0
+    foreach ($c in $clients) {
+      $idx++
+      $leaf = Split-Path $c.path -Leaf
+      $ruleName = "${newPrefix}${idx}_${leaf}"
+      New-NetFirewallRule `
+        -DisplayName $ruleName `
+        -Direction Outbound `
+        -Action Block `
+        -Program $c.path `
+        -InterfaceAlias $physAdapters `
+        -Profile Any `
+        -Enabled True `
+        -Description "AI-Env-Shield Kill Switch (batch $batchId): block direct physical NIC traffic for $leaf" | Out-Null
+      $createdNames.Add($ruleName)
+    }
+
+    # 校验新批次规则数量全部落盘生效
+    $verifiedNew = @(Get-NetFirewallRule -DisplayName "$newPrefix*" -ErrorAction SilentlyContinue)
+    if ($verifiedNew.Count -lt $clients.Count) {
+      throw "新防火墙规则校验不完整（期望 $($clients.Count)，实际 $($verifiedNew.Count)），已回滚并保留旧规则。"
+    }
+  } catch {
+    # 回滚：仅删除本轮半成品规则，原旧规则毫发无损
+    if ($createdNames.Count -gt 0) {
+      Get-NetFirewallRule -DisplayName "$newPrefix*" -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+    }
+    throw $_
   }
 
-  # 自动通过官方策略全局关闭所有 Chrome & Edge 的安全 DNS 与非代理 WebRTC 泄漏
+  # 新规则已全部验证生效，安全清理上一批旧规则
+  if ($oldRules.Count -gt 0) {
+    $oldRules | Where-Object { $_.DisplayName -notlike "$newPrefix*" } | Remove-NetFirewallRule -ErrorAction SilentlyContinue
+  }
+
+  # 3. 通过官方策略全局关闭 Chrome & Edge 的 DoH 与非代理 WebRTC 泄漏
   foreach ($bp in @('HKLM:\SOFTWARE\Policies\Google\Chrome', 'HKLM:\SOFTWARE\Policies\Microsoft\Edge')) {
-    if (-not (Test-Path $bp)) {
-      New-Item -Path $bp -Force | Out-Null
-    }
+    if (-not (Test-Path $bp)) { New-Item -Path $bp -Force | Out-Null }
     New-ItemProperty -Path $bp -Name 'DnsOverHttpsMode' -Value 'off' -PropertyType String -Force | Out-Null
     New-ItemProperty -Path $bp -Name 'WebRtcIPHandling' -Value 'disable_non_proxied_udp' -PropertyType String -Force | Out-Null
   }
 
   [pscustomobject]@{
-    ok           = $true
-    action       = 'enable'
-    lockedCount  = $clients.Count
-    physAdapters = $physAdapters
+    ok             = $true
+    action         = 'enable'
+    batchId        = $batchId
+    lockedCount    = $clients.Count
+    physAdapters   = $physAdapters
     chromeHardened = $true
-    message      = "已锁定 $($clients.Count) 个程序（拦截物理网卡：$($physAdapters -join ', ')），并已自动全局关闭全部 Chrome 安全 DNS 与 WebRTC 泄漏（重启 Chrome 立即生效）。"
+    message        = "已通过蓝绿原子切换锁定 $($clients.Count) 个程序（拦截物理网卡：$($physAdapters -join ', ')），并应用 Chrome/Edge 防漏策略（已保留原始配置快照）。"
   } | ConvertTo-Json -Depth 4
   exit 0
 }

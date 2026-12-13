@@ -188,9 +188,10 @@ function Convert-WinTzToIana {
 
 function Invoke-FullAudit {
   $checks = New-Object System.Collections.Generic.List[object]
+  $blockers = New-Object System.Collections.Generic.List[string]
   $score = 0
 
-  # 1. 出口 IP 与 ASN 判定 (25分) - 4 源自动容灾，彻底避免单源 429 限频
+  # 1. 出口 IP 与 ASN 判定 (25分) - 4 源全 HTTPS 自动容灾（无明文 HTTP）
   $ipInfo = $null
   $ipErr = $null
   $providers = @(
@@ -205,20 +206,6 @@ function Invoke-FullAudit {
           city     = [string]$r.city
           org      = if ($r.connection -and $r.connection.org) { "AS$($r.connection.asn) $($r.connection.org)" } elseif ($r.connection -and $r.connection.isp) { [string]$r.connection.isp } else { '' }
           timezone = if ($r.timezone -and $r.timezone.id) { [string]$r.timezone.id } else { '' }
-        }
-      }
-    },
-    @{
-      name = 'ip-api.com'
-      fn   = {
-        $r = Invoke-RestMethod -Uri 'http://ip-api.com/json/?fields=status,countryCode,city,timezone,isp,org,as,query' -TimeoutSec 6
-        if ($r.status -ne 'success') { throw 'ip-api failed' }
-        [pscustomobject]@{
-          ip       = [string]$r.query
-          country  = [string]$r.countryCode
-          city     = [string]$r.city
-          org      = if ($r.as) { [string]$r.as } elseif ($r.org) { [string]$r.org } else { [string]$r.isp }
-          timezone = [string]$r.timezone
         }
       }
     },
@@ -247,6 +234,21 @@ function Invoke-FullAudit {
           timezone = [string]$r.timezone
         }
       }
+    },
+    @{
+      name = 'freeipapi.com'
+      fn   = {
+        $r = Invoke-RestMethod -Uri 'https://freeipapi.com/api/json' -TimeoutSec 6
+        if (-not $r.ipAddress) { throw 'freeipapi empty' }
+        $tzFirst = if ($r.timeZones -and $r.timeZones.Count -gt 0) { [string]$r.timeZones[0] } else { '' }
+        [pscustomobject]@{
+          ip       = [string]$r.ipAddress
+          country  = [string]$r.countryCode
+          city     = [string]$r.cityName
+          org      = ''
+          timezone = $tzFirst
+        }
+      }
     }
   )
   foreach ($prov in $providers) {
@@ -259,19 +261,22 @@ function Invoke-FullAudit {
   }
 
   $hostingRegex = 'Amazon|AWS|Google Cloud|Google LLC|Microsoft|Azure|DigitalOcean|Vultr|Linode|Akamai|Oracle|Hetzner|OVH|Alibaba|Tencent|Cloudflare|Choopa|Leaseweb|Server|Hosting|Datacenter|Data Center|Cloud'
+  $ipPass = $false
   if ($ipInfo) {
     $org = [string]$ipInfo.org
     $country = [string]$ipInfo.country
     $isRestricted = $country -in @('CN','HK','MO','RU','KP','IR')
     $isHosting = ($org -match $hostingRegex)
     if ($isRestricted) {
+      $blockers.Add("出口 IP 位于受限地区 ($country)")
       $checks.Add([pscustomobject]@{
         id='ip'; title='出口 IP 与地区纯净度'; status='fail'; points=0; maxPoints=25;
         summary="$($ipInfo.ip) ($country / $($ipInfo.city)) · $org";
-        advice='当前出口处于受限地区（大陆/港澳等），直接登录 Claude 或反重力极易触发封号或地区不可用。请立即切换海外静态 ISP 节点。'
+        advice='当前出口处于受限地区（大陆/港澳/俄等），直接登录 Claude 或反重力极易触发封号或地区不可用。请立即切换海外静态 ISP 节点。'
       })
     } elseif ($isHosting) {
       $score += 10
+      $blockers.Add('出口 IP 为机房/云厂商 ASN（非住宅 ISP）')
       $checks.Add([pscustomobject]@{
         id='ip'; title='出口 IP 与地区纯净度'; status='warn'; points=10; maxPoints=25;
         summary="$($ipInfo.ip) ($country / $($ipInfo.city)) · $org";
@@ -279,6 +284,7 @@ function Invoke-FullAudit {
       })
     } else {
       $score += 25
+      $ipPass = $true
       $checks.Add([pscustomobject]@{
         id='ip'; title='出口 IP 与地区纯净度'; status='pass'; points=25; maxPoints=25;
         summary="$($ipInfo.ip) ($country / $($ipInfo.city)) · $org";
@@ -286,9 +292,10 @@ function Invoke-FullAudit {
       })
     }
   } else {
+    $blockers.Add('未能获取当前 HTTPS 出口 IP')
     $checks.Add([pscustomobject]@{
-      id='ip'; title='出口 IP 与地区纯净度'; status='warn'; points=0; maxPoints=25;
-      summary="无法连接 ipinfo.io ($ipErr)";
+      id='ip'; title='出口 IP 与地区纯净度'; status='fail'; points=0; maxPoints=25;
+      summary="无法连接 HTTPS 出口检测接口 ($ipErr)";
       advice='请确认当前网络或 Clash TUN 节点连通正常后重试。'
     })
   }
@@ -313,11 +320,12 @@ function Invoke-FullAudit {
     $checks.Add([pscustomobject]@{
       id='timezone'; title='系统时区锁与出口对齐'; status='warn'; points=15; maxPoints=25;
       summary="本机 $($tz.Id) ↔ 出口 $remoteTz · 自动时区仍开启";
-      advice='建议在 Windows「时间和语言」中关闭「自动设置时区」，防止回国后自动跳回 UTC+8 导致环境打架。'
+      advice='建议在 Windows「时间和语言」中关闭「自动设置时区」，防止重启或切网后自动跳回原时区。'
     })
   } else {
     $pts = if ($autoOff) { 5 } else { 0 }
     $score += $pts
+    $blockers.Add("系统时区 ($($tz.Id)) 与出口 IP 时区 ($(if($remoteTz){$remoteTz}else{'未知'})) 不一致")
     $checks.Add([pscustomobject]@{
       id='timezone'; title='系统时区锁与出口对齐'; status='fail'; points=$pts; maxPoints=25;
       summary="本机 $($tz.Id) ≠ 出口 $(if($remoteTz){$remoteTz}else{'未知'}) · 自动时区Start=$tzAuto";
@@ -334,9 +342,11 @@ function Invoke-FullAudit {
     $_.Status -eq 'Up' -and ($_.Name -match 'UU|NetEase|Leigod|Xunyou|Tap|OpenVPN|WireGuard|Tailscale|ZeroTier' -or $_.InterfaceDescription -match 'TAP-Windows|NetEase|UU|OpenVPN|WireGuard|Wintun') -and ($_.Name -notmatch 'Meta|Clash|utun|sing')
   })
   $accelProcs = @(Get-Process | Where-Object { $_.ProcessName -match 'uu_launcher|uu|leigod|xunyou|biubiu|qiyou' } | Select-Object -ExpandProperty ProcessName -Unique)
+  $tunPass = $false
 
   if ($tunNics.Count -gt 0 -and $conflictNics.Count -eq 0) {
     $score += 20
+    $tunPass = $true
     $checks.Add([pscustomobject]@{
       id='tun'; title='TUN 虚拟网卡（防子进程漏流量）'; status='pass'; points=20; maxPoints=20;
       summary="已启用: $(($tunNics | Select-Object -ExpandProperty Name) -join ', ') · 未检测到第三方虚拟网卡冲突";
@@ -344,122 +354,178 @@ function Invoke-FullAudit {
     })
   } elseif ($tunNics.Count -gt 0 -and $conflictNics.Count -gt 0) {
     $score += 10
+    $blockers.Add("存在第三方虚拟网卡冲突: $(($conflictNics | Select-Object -ExpandProperty Name) -join ', ')")
     $checks.Add([pscustomobject]@{
       id='tun'; title='TUN 虚拟网卡（检测到多虚拟网卡冲突警告！）'; status='warn'; points=10; maxPoints=20;
       summary="Clash TUN 在线，但同时活跃着第三方虚拟网卡: $(($conflictNics | Select-Object -ExpandProperty Name) -join ', ')";
-      advice='【重要警告】检测到游戏加速器/其他 VPN 虚拟网卡正在运行，可能与 Clash TUN 抢路由导致 Claude 漏回国内 IP！请将加速器切为「纯进程模式」，或在开加速器前先关闭 Claude 与 Chrome。'
+      advice='【重要警告】检测到游戏加速器/其他 VPN 虚拟网卡正在运行，可能与 Clash TUN 抢路由导致 Claude 漏回直连 IP！请将加速器切为「纯进程模式」。'
     })
   } else {
+    $blockers.Add('Clash TUN 虚拟网卡未启用')
     $checks.Add([pscustomobject]@{
-      id='tun'; title='TUN 虚拟网卡（防子进程漏流量）'; status='warn'; points=0; maxPoints=20;
+      id='tun'; title='TUN 虚拟网卡（防子进程漏流量）'; status='fail'; points=0; maxPoints=20;
       summary="未检测到活跃 TUN 网卡（代理进程数: $($clashProcs.Count)）";
-      advice='当前处于直连或未开 TUN。在国内使用前，必须在 Clash Verge Rev 设置中开启「虚拟网卡模式（TUN）」。'
+      advice='当前处于直连或未开 TUN。请先在 Clash Verge Rev 设置中开启「虚拟网卡模式（TUN）」。'
     })
   }
 
   $accelWarning = $null
   if ($conflictNics.Count -gt 0 -or $accelProcs.Count -gt 0) {
     $accelWarning = "检测到加速器/第三方虚拟网卡活动（网卡: $(($conflictNics | Select-Object -ExpandProperty Name) -join ',')；进程: $($accelProcs -join ',')）。切勿同时开启路由/虚拟网卡模式加速，以免抢占路由导致真实 IP 泄漏！"
+    if ($blockers -notcontains $accelWarning) { $blockers.Add('检测到加速器/VPN 冲突进程或虚拟网卡') }
   }
 
-  # 4. Chrome 安全 DNS (DoH) 与 WebRTC 防泄漏检查 (10分)
+  # 4. Chrome/Edge 安全 DNS (DoH) 与 WebRTC 防泄漏策略检查 (10分，关键门禁项)
   $policyDoh = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue).DnsOverHttpsMode
   $policyRtc = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'WebRtcIPHandling' -ErrorAction SilentlyContinue).WebRtcIPHandling
+  $edgeDoh   = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'DnsOverHttpsMode' -ErrorAction SilentlyContinue).DnsOverHttpsMode
+  $edgeRtc   = (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'WebRtcIPHandling' -ErrorAction SilentlyContinue).WebRtcIPHandling
   $lsPath = Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Local State'
-  $dohMode = 'unknown'
-  if ($policyDoh -eq 'off') {
-    $dohMode = "policy:off (WebRTC=$($policyRtc))"
-  } elseif (Test-Path $lsPath) {
-    try {
-      $lsJson = Get-Content $lsPath -Raw -Encoding UTF8 | ConvertFrom-Json
-      $dohMode = [string]$lsJson.dns_over_https.mode
-      if ([string]::IsNullOrEmpty($dohMode)) { $dohMode = 'automatic (default)' }
-    } catch { $dohMode = 'parse_error' }
-  } else {
-    $dohMode = 'chrome_not_found'
-  }
-  if ($policyDoh -eq 'off' -or $dohMode -eq 'off' -or $dohMode -eq 'chrome_not_found') {
+  $dohMode = 'policy_missing'
+  $browserPass = ($policyDoh -eq 'off' -and $policyRtc -eq 'disable_non_proxied_udp' -and $edgeDoh -eq 'off' -and $edgeRtc -eq 'disable_non_proxied_udp')
+
+  if ($browserPass) {
     $score += 10
+    $dohMode = "Chrome/Edge DoH=off, WebRTC=disable_non_proxied_udp"
     $checks.Add([pscustomobject]@{
-      id='doh'; title='Chrome 安全 DNS (DoH) 与 WebRTC 防泄漏'; status='pass'; points=10; maxPoints=10;
-      summary="全局策略已生效: $dohMode";
-      advice='已通过官方策略全局关闭所有 Chrome / 分身的安全 DNS 并锁定 WebRTC，不会绕过代理泄漏。'
+      id='doh'; title='浏览器安全 DNS (DoH) 与 WebRTC 策略锁'; status='pass'; points=10; maxPoints=10;
+      summary="全局策略已完整生效: $dohMode";
+      advice='已通过官方组策略全局关闭 Chrome / Edge 的安全 DNS 并锁定 WebRTC，减少绕过代理风险。'
     })
   } else {
+    if ($policyDoh -eq 'off' -or $edgeDoh -eq 'off') {
+      $dohMode = "部分生效 (Chrome: DoH=$policyDoh/RTC=$policyRtc; Edge: DoH=$edgeDoh/RTC=$edgeRtc)"
+      $score += 5
+    } elseif (Test-Path $lsPath) {
+      try {
+        $lsJson = Get-Content $lsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $localDoh = [string]$lsJson.dns_over_https.mode
+        $dohMode = if ([string]::IsNullOrEmpty($localDoh)) { '未下发策略 (DoH=automatic, WebRTC未锁)' } else { "未下发策略 (DoH=$localDoh, WebRTC未锁)" }
+      } catch { $dohMode = '未下发浏览器防泄漏策略' }
+    } else {
+      $dohMode = '未下发 Chrome/Edge 组策略防护'
+    }
+    $blockers.Add('浏览器 DoH/WebRTC 防泄漏组策略未完整启用')
     $checks.Add([pscustomobject]@{
-      id='doh'; title='Chrome 安全 DNS (DoH) 与 WebRTC 防泄漏'; status='warn'; points=0; maxPoints=10;
-      summary="当前为 $dohMode";
-      advice='以管理员身份点击「一键开启防封保护」，将自动通过官方策略全局关闭全部 Chrome 的安全 DNS 并锁死 WebRTC。'
+      id='doh'; title='浏览器安全 DNS (DoH) 与 WebRTC 策略锁'; status='warn'; points=$(if($policyDoh -eq 'off' -or $edgeDoh -eq 'off'){5}else{0}); maxPoints=10;
+      summary=$dohMode;
+      advice='以管理员身份点击「开启防封保护」，将自动备份原策略并下发 Chrome / Edge 防泄漏策略（需重启浏览器生效）。'
     })
   }
 
-  # 5. AI 客户端动态扫描与防火墙硬断网覆盖率 (20分)
+  # 5. AI 客户端动态扫描与防火墙硬断网覆盖率（含物理网卡覆盖校验，20分）
   $previewRaw = & $KsScript -Action preview -Targets 'claude,antigravity,cursor,chrome'
   $preview = $previewRaw | ConvertFrom-Json
   $allClients = @($preview.clients)
+  $physAdapters = @($preview.physAdapters)
   $ksRules = @(Get-NetFirewallRule -DisplayName 'AIEnvShield_KillSwitch_*' -ErrorAction SilentlyContinue) +
              @(Get-NetFirewallRule -DisplayName 'Baixiao_KillSwitch_*' -ErrorAction SilentlyContinue)
 
-  $lockedPaths = @{}
+  # 映射每个程序路径对应的已阻断物理网卡集合
+  $lockedNicsByPath = @{}
   foreach ($r in $ksRules) {
     if ($r.Enabled -eq 'True' -and $r.Action -eq 'Block') {
       $af = Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $r -ErrorAction SilentlyContinue
+      $ifFilter = Get-NetFirewallInterfaceFilter -AssociatedNetFirewallRule $r -ErrorAction SilentlyContinue
       if ($af -and $af.Program) {
-        $lockedPaths[$af.Program.ToLowerInvariant()] = $true
+        $key = $af.Program.ToLowerInvariant()
+        if (-not $lockedNicsByPath.ContainsKey($key)) {
+          $lockedNicsByPath[$key] = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
+        }
+        $aliases = @()
+        if ($ifFilter -and $ifFilter.InterfaceAlias) { $aliases = @($ifFilter.InterfaceAlias) }
+        foreach ($al in $aliases) {
+          if ($al) { [void]$lockedNicsByPath[$key].Add([string]$al) }
+        }
       }
     }
   }
 
   $clientReport = New-Object System.Collections.Generic.List[object]
   $protectedCount = 0
+  $nicGapCount = 0
   foreach ($c in $allClients) {
-    $isLocked = $lockedPaths.ContainsKey($c.path.ToLowerInvariant())
-    if ($isLocked) { $protectedCount++ }
+    $key = $c.path.ToLowerInvariant()
+    $hasRule = $lockedNicsByPath.ContainsKey($key)
+    $allNicsCovered = $false
+    if ($hasRule) {
+      $nicSet = $lockedNicsByPath[$key]
+      if ($nicSet.Contains('Any') -or $physAdapters.Count -eq 0) {
+        $allNicsCovered = $true
+      } else {
+        $missing = @($physAdapters | Where-Object { -not $nicSet.Contains($_) })
+        if ($missing.Count -eq 0) { $allNicsCovered = $true }
+      }
+    }
+    if ($hasRule -and $allNicsCovered) {
+      $protectedCount++
+    } elseif ($hasRule -and -not $allNicsCovered) {
+      $nicGapCount++
+    }
     $clientReport.Add([pscustomobject]@{
-      app      = $c.app
-      category = $c.category
-      path     = $c.path
-      locked   = $isLocked
+      app        = $c.app
+      category   = $c.category
+      path       = $c.path
+      locked     = ($hasRule -and $allNicsCovered)
+      nicCovered = $allNicsCovered
     })
   }
 
+  $ksPass = $false
   if ($allClients.Count -eq 0) {
-    $score += 20
+    # 不再白给 20/20 满分，明确标为 warn 提示未检测到受检桌面端
+    $score += 10
+    $ksPass = $true
     $checks.Add([pscustomobject]@{
-      id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='pass'; points=20; maxPoints=20;
-      summary='未检测到需保护的 AI 桌面端';
-      advice='本机未安装受检 AI 客户端。'
+      id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='warn'; points=10; maxPoints=20;
+      summary='未检测到受检 AI 桌面端（不计满分，仅依赖 TUN 与浏览器策略）';
+      advice='本机未扫描到 Claude / Cursor / Antigravity / Chrome 可执行文件；如使用自定义安装路径请手动核对。'
     })
   } elseif ($protectedCount -eq $allClients.Count) {
     $score += 20
+    $ksPass = $true
     $checks.Add([pscustomobject]@{
       id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='pass'; points=20; maxPoints=20;
-      summary="全部 $protectedCount / $($allClients.Count) 个可执行文件已上锁";
-      advice='物理网卡直连已完全阻断，即使梯子闪断也不会向国内宽带泄漏 1 字节流量。'
+      summary="全部 $protectedCount / $($allClients.Count) 个程序已锁定全部 $($physAdapters.Count) 张活跃物理网卡";
+      advice='物理网卡出站直连已阻断，当代理异常时可大幅降低客户端回退直连的风险。'
     })
-  } elseif ($protectedCount -gt 0) {
+  } elseif ($protectedCount -gt 0 -or $nicGapCount -gt 0) {
     $pts = [int][math]::Round(20 * ($protectedCount / $allClients.Count))
     $score += $pts
+    $gapMsg = if ($nicGapCount -gt 0) { "（含 $nicGapCount 个程序未覆盖全部当前活跃物理网卡）" } else { '' }
+    $blockers.Add("防漏锁覆盖不完整：$protectedCount / $($allClients.Count)$gapMsg")
     $checks.Add([pscustomobject]@{
       id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='warn'; points=$pts; maxPoints=20;
-      summary="仅 $protectedCount / $($allClients.Count) 个文件已上锁（存在新版本未覆盖）";
-      advice='检测到部分客户端（如 MSIX 更新后的新版路径）未上锁，请点「开启/刷新防漏锁」补齐。'
+      summary="仅 $protectedCount / $($allClients.Count) 个程序完全受保护$gapMsg";
+      advice='检测到部分客户端新版路径或新接入的物理网卡（如切换 Wi-Fi/网线）未被规则覆盖，请点击「开启/刷新防漏锁」补齐。'
     })
   } else {
+    $blockers.Add("0 / $($allClients.Count) 个 AI 客户端受防漏锁保护")
     $checks.Add([pscustomobject]@{
-      id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='warn'; points=0; maxPoints=20;
-      summary="0 / $($allClients.Count) 个已上锁（当前处于裸连放行状态）";
-      advice='回国使用前，请先开好 Clash TUN 并点击「开启防漏锁」，彻底杜绝忘开梯子或闪断漏 IP。'
+      id='killswitch'; title='AI 客户端防漏硬断网锁 (Kill Switch)'; status='fail'; points=0; maxPoints=20;
+      summary="0 / $($allClients.Count) 个已上锁（当前处于直连放行状态）";
+      advice='请先开好 Clash TUN 并点击「开启防漏锁」，避免客户端在代理未启动或闪断时回退直连。'
     })
   }
 
-  $grade = if ($score -ge 85) { 'SAFE' } elseif ($score -ge 55) { 'WARN' } else { 'RISK' }
+  # 严格安全门禁：任何关键项未通过，禁止显示 SAFE
+  $hardGatePassed = ($ipPass -and $tzMatch -and $tunPass -and $browserPass -and $ksPass -and (-not $accelWarning) -and ($blockers.Count -eq 0))
+  if ($score -ge 85 -and $hardGatePassed) {
+    $grade = 'SAFE'
+  } elseif ($score -ge 55) {
+    $grade = 'WARN'
+  } else {
+    $grade = 'RISK'
+  }
+
   return [pscustomobject]@{
     timestamp    = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
     score        = $score
     grade        = $grade
+    hardGate     = $hardGatePassed
+    blockers     = @($blockers)
     isAdmin      = (Test-IsAdmin)
-    physAdapters = @($preview.physAdapters)
+    physAdapters = $physAdapters
     accelWarning = $accelWarning
     ipInfo       = $ipInfo
     checks       = $checks
@@ -703,6 +769,26 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Silen
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 150
 
+$SessionToken = [guid]::NewGuid().ToString('N')
+
+function Test-ValidWriteRequest {
+  param($Request)
+  $origin = [string]$Request.Headers['Origin']
+  $referer = [string]$Request.Headers['Referer']
+  $allowedPrefix1 = "http://127.0.0.1:$Port"
+  $allowedPrefix2 = "http://localhost:$Port"
+  if ($origin) {
+    if ($origin -ne $allowedPrefix1 -and $origin -ne $allowedPrefix2) { return $false }
+  }
+  if ($referer) {
+    if (-not ($referer.StartsWith("$allowedPrefix1/") -or $referer -eq $allowedPrefix1 -or $referer.StartsWith("$allowedPrefix2/") -or $referer -eq $allowedPrefix2)) {
+      return $false
+    }
+  }
+  $tok = [string]$Request.Headers['X-Shield-Token']
+  return ($tok -eq $SessionToken)
+}
+
 $prefix = "http://127.0.0.1:$Port/"
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add($prefix)
@@ -724,8 +810,15 @@ try {
     $path = $req.Url.AbsolutePath
 
     try {
+      if ($req.HttpMethod -eq 'POST' -and -not (Test-ValidWriteRequest -Request $req)) {
+        Send-Response -Response $res -StatusCode 403 -ContentType 'application/json' -Body '{"ok":false,"error":"Forbidden: invalid CSRF token or origin"}'
+        continue
+      }
+
       if ($path -eq '/' -or $path -eq '/index.html') {
         $html = Get-Content $UiFile -Raw -Encoding UTF8
+        $tokenTag = "<script>window.__SHIELD_TOKEN__='$SessionToken';</script></head>"
+        if ($html.Contains('</head>')) { $html = $html.Replace('</head>', $tokenTag) }
         Send-Response -Response $res -StatusCode 200 -ContentType 'text/html' -Body $html
       }
       elseif ($path -eq '/i18n.js') {
@@ -741,7 +834,7 @@ try {
       elseif ($path -eq '/api/health') {
         $culture = (Get-UICulture).Name
         $tzObj = Get-TimeZone
-        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='3.9.1'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
+        $out = [pscustomobject]@{ ok=$true; app='ai-env-shield'; version='4.0.0'; osLang=$culture; osTz=$tzObj.Id; osTzName=$tzObj.DisplayName } | ConvertTo-Json -Depth 2
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/shutdown' -and $req.HttpMethod -eq 'POST') {
@@ -863,7 +956,7 @@ try {
         Send-Response -Response $res -StatusCode 200 -ContentType 'application/json' -Body $out
       }
       elseif ($path -eq '/api/check-update' -and $req.HttpMethod -eq 'GET') {
-        $curVer = '3.9.1'
+        $curVer = '4.0.0'
         $latestVer = $curVer
         $hasUpdate = $false
         $relUrl = 'https://github.com/hx2233dog-crypto/ai-env-shield/releases/latest'
@@ -1189,7 +1282,7 @@ try {
               warn  = 'TUN is up, but a 3rd-party game booster virtual NIC was detected (use Process Mode).'
               fail  = 'Clash TUN mode is OFF. Enable TUN in Clash Verge Rev Settings.'
             }
-            'chrome_doh' = @{
+            'doh' = @{
               title = 'Browser Secure DNS & WebRTC Lock'
               pass  = 'Chrome & Edge DoH is OFF and WebRTC leak protection is active.'
               warn  = 'Browser anti-leak policy not fully active. Click Turn On Protection and restart browser.'

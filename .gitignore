@@ -5,6 +5,7 @@ tools/sample_*.txt
 # Local machine runtime state & private notes
 config/license.json
 config/profiles.json
+config/env_snapshot.json
 明日待办与发布清单.md
 
 # Build artifacts
